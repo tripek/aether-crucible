@@ -2,6 +2,7 @@ mod attack;
 mod element;
 mod combat;
 mod combatant;
+mod stat_bar;
 
 use bevy::prelude::*;
 use crate::combat::CombatPlugin;

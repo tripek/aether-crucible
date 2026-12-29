@@ -1,22 +1,25 @@
-use std::collections::hash_map::Keys;
 use bevy::prelude::*;
 use crate::attack::{starter_attacks, Attack};
 use crate::combatant::{Combatant, Enemy, Player};
 use crate::element::Element;
+use crate::stat_bar::{spawn_bar, BarType, update_bars};
 
 pub struct CombatPlugin;
 
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup_battle).add_systems(Update, handle_battle_turn);
+        app.add_systems(Startup, setup_battle).add_systems(Update, (handle_battle_turn, update_bars));
     }
 }
 
-#[derive(Resource)]
-pub struct SelectedTarget(pub Option<Entity>);
-
 fn setup_battle(mut commands: Commands) {
-    commands.spawn((
+
+    commands.spawn(Camera2d);
+
+    // spawn player with hp and mp bars
+    let player_x = -300.0;
+
+    let player_id = commands.spawn((
         Player,
         Combatant {
             name: "Player",
@@ -27,10 +30,18 @@ fn setup_battle(mut commands: Commands) {
             mana_regen: 5,
             element: Element::Physical,
             attacks: starter_attacks()
-        }
-    ));
+        },
+        Sprite::from_color(Color::srgb(1.0,1.0,1.0), vec2(80.0, 80.0)),
+        Transform::from_xyz(player_x, 0.0, 0.0),
+    )).id();
 
-    commands.spawn((
+    spawn_bar(&mut commands, player_id, BarType::Hp, player_x, 65.0, 100.0, 10.0, Color::srgb(0.2,0.9,0.3), Color::BLACK);
+    spawn_bar(&mut commands, player_id, BarType::Mp, player_x, 50.0, 100.0, 10.0, Color::srgb(0.2,0.6,1.0), Color::BLACK);
+
+    // spawn enemy with hp and mp bars
+    let enemy_x = 300.0;
+
+    let enemy_id = commands.spawn((
         Enemy,
         Combatant {
             name: "Golem",
@@ -48,8 +59,12 @@ fn setup_battle(mut commands: Commands) {
                     mp_cost: 0,
                     mp_gain: 0,
                 }]
-        }
-    ));
+        },
+        Sprite::from_color(Color::srgb(0.3,0.7,1.0), vec2(80.0, 80.0)),
+        Transform::from_xyz(enemy_x, 0.0, 0.0),
+    )).id();
+
+    spawn_bar(&mut commands, enemy_id, BarType::Hp, enemy_x, 65.0, 100.0, 10.0, Color::srgb(0.9,0.25,0.25), Color::BLACK);
 
     info!("Battle setup done");
 }
@@ -59,14 +74,14 @@ fn handle_battle_turn(
     mut player_q: Query<&mut Combatant, (With<Player>, Without<Enemy>)>,
     mut enemy_q: Query<&mut Combatant, (With<Enemy>, Without<Player>)>,
 ){
-    if(!keys.just_pressed(KeyCode::Space)) {
+    if !keys.just_pressed(KeyCode::Space) {
         return;
     }
 
     let Ok(mut player) = player_q.single_mut() else {return;};
     let Ok(mut enemy) = enemy_q.single_mut() else {return;};
 
-    if(!player.is_alive() || !enemy.is_alive()) {
+    if !player.is_alive() || !enemy.is_alive() {
         return;
     }
 
