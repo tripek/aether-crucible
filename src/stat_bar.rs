@@ -1,6 +1,4 @@
-use bevy::color::Color;
-use bevy::math::vec2;
-use bevy::prelude::{Commands, Component, Entity, Query, Sprite, Transform};
+use bevy::prelude::*;
 use crate::combatant::Combatant;
 
 #[derive(Clone, Copy)]
@@ -17,6 +15,12 @@ pub struct StatBar {
     height: f32,
 }
 
+#[derive(Component)]
+pub struct StatBarText {
+    target: Entity,
+    bar_type: BarType,
+}
+
 pub fn spawn_bar(commands: &mut Commands, target: Entity, bar_type: BarType, pos_x: f32, pos_y: f32, width: f32, height: f32, color: Color, background: Color) {
     commands.spawn((
         Sprite::from_color(background, vec2(width, height)),
@@ -28,9 +32,20 @@ pub fn spawn_bar(commands: &mut Commands, target: Entity, bar_type: BarType, pos
         Sprite::from_color(color, vec2(width, height)),
         Transform::from_xyz(pos_x, pos_y, 2.0),
     ));
+
+    commands.spawn((
+        StatBarText {target, bar_type},
+        Text2d::new(""),
+        TextFont {
+            font_size: FontSize::Px((height * 0.85).max(10.0)),
+            ..default()
+        },
+        TextColor::WHITE,
+        Transform::from_xyz(pos_x,pos_y,3.0),
+    ));
 }
 
-pub fn update_bars(combatants: Query<&Combatant>, mut bars: Query<(&StatBar, &mut Sprite, &mut Transform)>) {
+pub fn update_bars(combatants: Query<&Combatant>, mut bars: Query<(&StatBar, &mut Sprite, &mut Transform)>, mut bar_texts: Query<(&StatBarText, &mut Text2d)>) {
     for (bar, mut sprite, mut transform) in bars.iter_mut() {
         let Ok(unit) = combatants.get(bar.target) else {continue};
 
@@ -42,5 +57,14 @@ pub fn update_bars(combatants: Query<&Combatant>, mut bars: Query<(&StatBar, &mu
         let new_width = bar.width * ratio;
         sprite.custom_size = Some(vec2(new_width, bar.height));
         transform.translation.x = bar.base_x - (bar.width - new_width) / 2.0;
+    }
+
+    for (bar_text, mut text) in &mut bar_texts {
+        let Ok(unit) = combatants.get(bar_text.target) else {continue};
+
+        text.0 = match bar_text.bar_type {
+            BarType::Hp => format!("{}/{}", unit.hp, unit.max_hp),
+            BarType::Mp => format!("{}/{}", unit.mana, unit.max_mana),
+        };
     }
 }
