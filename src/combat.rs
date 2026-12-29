@@ -1,6 +1,8 @@
 use bevy::prelude::*;
+use bevy::tasks::futures_lite::StreamExt;
 use crate::attack::{starter_attacks, Attack};
 use crate::combatant::{Combatant, Enemy, Player};
+use crate::damage_popup::{spawn_damage_popup, update_damage_popups};
 use crate::element::Element;
 use crate::stat_bar::{spawn_bar, BarType, update_bars};
 use crate::spell_menu::{navigate_spell_menu, SpellMenu, update_spell_menu_ui, setup_spell_menu};
@@ -12,7 +14,9 @@ const BASE_HEIGHT: f32 = 720.0;
 
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<SpellMenu>().add_systems(Startup, (setup_battle, setup_spell_menu)).add_systems(Update, (update_viewport_scale, navigate_spell_menu,handle_battle_turn, update_spell_menu_ui, update_bars));
+        app.init_resource::<SpellMenu>()
+            .add_systems(Startup, (setup_battle, setup_spell_menu))
+            .add_systems(Update, (update_viewport_scale, navigate_spell_menu,handle_battle_turn, update_spell_menu_ui, update_bars, update_damage_popups));
     }
 }
 
@@ -73,19 +77,23 @@ fn setup_battle(mut commands: Commands) {
 }
 
 fn handle_battle_turn(
+    mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
     menu: Res<SpellMenu>,
-    mut player_q: Query<&mut Combatant, (With<Player>, Without<Enemy>)>,
-    mut enemy_q: Query<&mut Combatant, (With<Enemy>, Without<Player>)>,
+    mut player_q: Query<(&mut Combatant, &Transform), (With<Player>, Without<Enemy>)>,
+    mut enemy_q: Query<(&mut Combatant, &Transform), (With<Enemy>, Without<Player>)>,
 ){
-    let Ok(mut player) = player_q.single_mut() else {return;};
-    let Ok(mut enemy) = enemy_q.single_mut() else {return;};
+    let Ok((mut player, player_tf)) = player_q.single_mut() else {return;};
+    let Ok((mut enemy, enemy_tf)) = enemy_q.single_mut() else {return;};
 
     if !player.is_alive() || !enemy.is_alive() {return;}
 
+    let player_pos = player_tf.translation.truncate();
+    let enemy_pos = enemy_tf.translation.truncate();
+
     if keys.just_pressed(KeyCode::Space) {
         let attack = player.attacks[0].clone();
-        execute_turn(&mut player, &mut enemy, attack)
+        execute_turn(&mut commands, &mut player, player_pos, &mut enemy, enemy_pos, attack)
     } else if keys.just_pressed(KeyCode::Enter) {
         let spell_index = menu.selected + 1;
         let Some(attack) = player.attacks.get(spell_index).cloned() else {return;};
@@ -93,23 +101,46 @@ fn handle_battle_turn(
         if player.mana < attack.mp_cost { return; }
 
         player.mana -= attack.mp_cost;
-        execute_turn(&mut player, &mut enemy, attack)
+        execute_turn(&mut commands, &mut player, player_pos, &mut enemy, enemy_pos, attack)
     }
 
 }
 
-fn execute_turn(player: &mut Combatant, enemy: &mut Combatant, attack: Attack){
+fn execute_turn(
+    commands: &mut Commands,
+    player: &mut Combatant,
+    player_pos: Vec2,
+    enemy: &mut Combatant,
+    enemy_pos: Vec2,
+    attack: Attack
+){
     player.gain_mana(attack.mp_gain);
 
-    let mlt = attack.element.multiplier(enemy.element.clone());
+    let mlt = attack.element.clone().multiplier(enemy.element.clone());
     let dmg = (attack.base_damage as f32 * mlt).round() as i32;
     enemy.take_damage(dmg);
+
+    spawn_damage_popup(
+        commands,
+        enemy_pos + vec2(0.0, 95.0),
+        dmg,
+        mlt,
+        attack.element.color()
+    );
 
     if !enemy.is_alive() { return; }
 
     let enemy_attack = &enemy.attacks[0];
     player.take_damage(enemy_attack.base_damage);
     player.regen_mana();
+
+    spawn_damage_popup(
+        commands,
+        player_pos + vec2(0.0, 95.0),
+        enemy_attack.base_damage,
+        1.0,
+        enemy_attack.element.color(),
+    );
 
     if !player.is_alive() { return; }
 

@@ -4,6 +4,7 @@ mod combat;
 mod combatant;
 mod stat_bar;
 mod spell_menu;
+mod damage_popup;
 
 use bevy::prelude::*;
 use crate::combat::CombatPlugin;

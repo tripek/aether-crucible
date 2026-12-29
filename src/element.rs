@@ -1,3 +1,4 @@
+use bevy::prelude::*;
 #[derive(Debug, Clone)]
 pub enum Element {
     Physical,
@@ -17,6 +18,16 @@ impl Element {
             (Fire, Ice) | (Ice, Lightning) | (Lightning, Water) | (Water, Fire) => 1.5,
             (Ice, Fire) | (Lightning, Ice) |(Water, Lightning) | (Fire, Water) => 0.5,
             _ => 1.0
+        }
+    }
+
+    pub fn color(&self) -> Color {
+        match self {
+            Element::Fire => Color::srgb(1.0,0.35,0.2),
+            Element::Ice => Color::srgb(0.3,0.7,1.0),
+            Element::Lightning => Color::srgb(1.0,0.9,0.25),
+            Element::Water => Color::srgb(0.2,0.2,1.0),
+            _ => Color::WHITE,
         }
     }
 }
