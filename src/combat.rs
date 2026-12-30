@@ -1,9 +1,11 @@
 use bevy::prelude::*;
 use bevy::tasks::futures_lite::StreamExt;
+use bevy::text::TextEdit::Up;
 use crate::attack::{starter_attacks, Attack};
 use crate::combatant::{Combatant, Enemy, Player};
 use crate::damage_popup::{spawn_damage_popup, update_damage_popups};
 use crate::element::Element;
+use crate::GameState;
 use crate::stat_bar::{spawn_bar, BarType, update_bars};
 use crate::spell_menu::{navigate_spell_menu, SpellMenu, update_spell_menu_ui, setup_spell_menu};
 
@@ -15,14 +17,13 @@ const BASE_HEIGHT: f32 = 720.0;
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SpellMenu>()
-            .add_systems(Startup, (setup_battle, setup_spell_menu))
-            .add_systems(Update, (update_viewport_scale, navigate_spell_menu,handle_battle_turn, update_spell_menu_ui, update_bars, update_damage_popups));
+            .add_systems(OnEnter(GameState::Battle), (setup_battle, setup_spell_menu))
+            .add_systems(Update, update_viewport_scale)
+            .add_systems(Update, (navigate_spell_menu,handle_battle_turn, update_spell_menu_ui, update_bars, update_damage_popups).run_if(in_state(GameState::Battle)));
     }
 }
 
 fn setup_battle(mut commands: Commands) {
-
-    commands.spawn(Camera2d);
 
     // spawn player with hp and mp bars
     let player_x = -300.0;
@@ -146,22 +147,9 @@ fn execute_turn(
 
 }
 
-fn update_viewport_scale (
-    window_q: Query<&Window>,
-    mut camera_q: Query<&mut Projection, With<Camera2d>>,
-    mut ui_scale: ResMut<UiScale>,
-) {
+fn update_viewport_scale (window_q: Query<&Window>, mut ui_scale: ResMut<UiScale>) {
     let Ok(window) = window_q.single() else {return;};
-
     if window.width() <= 0.0 || window.height() <= 0.0 {return;}
 
-    let scale = (window.width() / BASE_WIDTH).min(window.height() / BASE_HEIGHT);
-
-    ui_scale.0 = scale;
-
-    if let Ok(mut projection) = camera_q.single_mut() {
-        if let Projection::Orthographic(ortho) = projection.as_mut() {
-            ortho.scale = 1.0 / scale;
-        }
-    }
+    ui_scale.0 = (window.width() / BASE_WIDTH).min(window.height() /  BASE_HEIGHT);
 }

@@ -5,10 +5,40 @@ mod combatant;
 mod stat_bar;
 mod spell_menu;
 mod damage_popup;
+mod main_menu;
 
+use std::io::SeekFrom::Start;
+use bevy::camera::Projection::Orthographic;
+use bevy::camera::ScalingMode;
 use bevy::prelude::*;
 use crate::combat::CombatPlugin;
+use crate::main_menu::MainMenuPlugin;
+
+#[derive(Default, States, Clone, Eq, PartialEq, Hash, Debug)]
+pub enum GameState {
+    #[default]
+    Menu,
+    Battle
+}
 
 fn main() {
-    App::new().add_plugins(DefaultPlugins).add_plugins(CombatPlugin).run();
+    App::new()
+        .add_plugins(DefaultPlugins)
+        .init_state::<GameState>()
+        .add_systems(Startup, setup_camera)
+        .add_plugins((MainMenuPlugin, CombatPlugin))
+        .run();
+}
+
+fn setup_camera(mut commands: Commands) {
+    commands.spawn((
+        Camera2d,
+        Projection::from(OrthographicProjection {
+            scaling_mode: ScalingMode::AutoMin {
+                min_width: 1280.0,
+                min_height: 720.0
+            },
+            ..OrthographicProjection::default_2d()
+        })
+    ));
 }
