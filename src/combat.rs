@@ -1,15 +1,15 @@
 use bevy::prelude::*;
-use bevy::tasks::futures_lite::StreamExt;
-use bevy::text::TextEdit::Up;
 use crate::attack::{starter_attacks, Attack};
 use crate::combatant::{Combatant, Enemy, Player};
 use crate::damage_popup::{spawn_damage_popup, update_damage_popups};
 use crate::element::Element;
-use crate::GameState;
+use crate::{BattlePhase, GameState};
 use crate::stat_bar::{spawn_bar, BarType, update_bars};
 use crate::spell_menu::{navigate_spell_menu, SpellMenu, update_spell_menu_ui, setup_spell_menu};
 
 pub struct CombatPlugin;
+#[derive(Component)]
+pub struct BattleEntity;
 
 const BASE_WIDTH: f32 = 1280.0;
 const BASE_HEIGHT: f32 = 720.0;
@@ -19,11 +19,22 @@ impl Plugin for CombatPlugin {
         app.init_resource::<SpellMenu>()
             .add_systems(OnEnter(GameState::Battle), (setup_battle, setup_spell_menu))
             .add_systems(Update, update_viewport_scale)
-            .add_systems(Update, (navigate_spell_menu,handle_battle_turn, update_spell_menu_ui, update_bars, update_damage_popups).run_if(in_state(GameState::Battle)));
+            .add_systems(
+                Update,
+                (
+                    navigate_spell_menu,
+                    handle_battle_turn,
+                    update_spell_menu_ui,
+                    update_bars,
+                    update_damage_popups
+                ).run_if(in_state(BattlePhase::Active))
+            )
+            .add_systems(OnExit(GameState::Battle), cleanup_battle);
     }
 }
 
-fn setup_battle(mut commands: Commands) {
+fn setup_battle(mut commands: Commands, mut menu: ResMut<SpellMenu>) {
+    menu.selected = 0;
 
     // spawn player with hp and mp bars
     let player_x = -300.0;
@@ -39,6 +50,7 @@ fn setup_battle(mut commands: Commands) {
     };
 
     let player_id = commands.spawn((
+        BattleEntity,
         Player,
         player_combatant,
         Sprite::from_color(Color::srgb(1.0,1.0,1.0), vec2(80.0, 80.0)),
@@ -52,6 +64,7 @@ fn setup_battle(mut commands: Commands) {
     let enemy_x = 300.0;
 
     let enemy_id = commands.spawn((
+        BattleEntity,
         Enemy,
         Combatant {
             name: "Golem",
@@ -152,4 +165,10 @@ fn update_viewport_scale (window_q: Query<&Window>, mut ui_scale: ResMut<UiScale
     if window.width() <= 0.0 || window.height() <= 0.0 {return;}
 
     ui_scale.0 = (window.width() / BASE_WIDTH).min(window.height() /  BASE_HEIGHT);
+}
+
+fn cleanup_battle(mut commands: Commands, battle_q: Query<Entity, With<BattleEntity>>) {
+    for entity in battle_q.iter() {
+        commands.entity(entity).despawn();
+    }
 }

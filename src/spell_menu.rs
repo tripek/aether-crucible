@@ -1,5 +1,6 @@
 use bevy::prelude::*;
 use crate::combatant::{Combatant, Enemy, Player};
+use crate::combat::BattleEntity;
 
 #[derive(Resource, Default)]
 pub struct SpellMenu {
@@ -25,6 +26,7 @@ pub fn navigate_spell_menu(keys: Res<ButtonInput<KeyCode>>, mut menu: ResMut<Spe
 
 pub fn setup_spell_menu(mut commands: Commands) {
     commands.spawn((
+        BattleEntity,
         SpellMenuUi,
         Text::new(""),
         TextFont {

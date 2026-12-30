@@ -1,5 +1,6 @@
 use bevy::prelude::*;
 use crate::combatant::Combatant;
+use crate::combat::BattleEntity;
 
 #[derive(Clone, Copy)]
 pub enum BarType {
@@ -23,17 +24,20 @@ pub struct StatBarText {
 
 pub fn spawn_bar(commands: &mut Commands, target: Entity, bar_type: BarType, pos_x: f32, pos_y: f32, width: f32, height: f32, color: Color, background: Color) {
     commands.spawn((
+        BattleEntity,
         Sprite::from_color(background, vec2(width, height)),
         Transform::from_xyz(pos_x, pos_y, 1.0),
     ));
 
     commands.spawn((
+        BattleEntity,
         StatBar {target, bar_type, base_x: pos_x, width, height},
         Sprite::from_color(color, vec2(width, height)),
         Transform::from_xyz(pos_x, pos_y, 2.0),
     ));
 
     commands.spawn((
+        BattleEntity,
         StatBarText {target, bar_type},
         Text2d::new(""),
         TextFont {

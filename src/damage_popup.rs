@@ -1,4 +1,5 @@
 use bevy::prelude::*;
+use crate::combat::BattleEntity;
 
 #[derive(Component)]
 pub struct DamagePopup {
@@ -23,6 +24,7 @@ pub fn spawn_damage_popup(
     let font_size = if multiplier > 1.0 {28.0} else {22.0};
 
     commands.spawn((
+        BattleEntity,
         DamagePopup {
             timer: Timer::from_seconds(0.85, TimerMode::Once),
             velocity_y: 45.0,

@@ -6,13 +6,13 @@ mod stat_bar;
 mod spell_menu;
 mod damage_popup;
 mod main_menu;
+mod pause_menu;
 
-use std::io::SeekFrom::Start;
-use bevy::camera::Projection::Orthographic;
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
 use crate::combat::CombatPlugin;
 use crate::main_menu::MainMenuPlugin;
+use crate::pause_menu::PauseMenuPlugin;
 
 #[derive(Default, States, Clone, Eq, PartialEq, Hash, Debug)]
 pub enum GameState {
@@ -21,12 +21,21 @@ pub enum GameState {
     Battle
 }
 
+#[derive(Default, SubStates, Clone, Eq, PartialEq, Hash, Debug)]
+#[source(GameState = GameState::Battle)]
+pub enum BattlePhase {
+    #[default]
+    Active,
+    Paused
+}
+
 fn main() {
     App::new()
         .add_plugins(DefaultPlugins)
         .init_state::<GameState>()
+        .add_sub_state::<BattlePhase>()
         .add_systems(Startup, setup_camera)
-        .add_plugins((MainMenuPlugin, CombatPlugin))
+        .add_plugins((MainMenuPlugin, CombatPlugin, PauseMenuPlugin))
         .run();
 }
 
