@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub enum Element {
     Physical,
     Fire,

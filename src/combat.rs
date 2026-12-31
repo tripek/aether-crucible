@@ -5,7 +5,7 @@ use crate::damage_popup::{spawn_damage_popup, update_damage_popups};
 use crate::element::Element;
 use crate::{BattlePhase, GameState};
 use crate::stat_bar::{spawn_bar, BarType, update_bars};
-use crate::spell_menu::{navigate_spell_menu, SpellMenu, update_spell_menu_ui, setup_spell_menu};
+use crate::spell_menu::{setup_spell_menu, SpellMenuPlugin, PlayerTurnCommand};
 
 pub struct CombatPlugin;
 #[derive(Component)]
@@ -16,15 +16,17 @@ const BASE_HEIGHT: f32 = 720.0;
 
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<SpellMenu>()
-            .add_systems(OnEnter(GameState::Battle), (setup_battle, setup_spell_menu))
+        if !app.is_plugin_added::<SpellMenuPlugin>() {
+            app.add_plugins(SpellMenuPlugin);
+        }
+
+        app
+            .add_systems(OnEnter(GameState::Battle), (setup_battle, setup_spell_menu).chain())
             .add_systems(Update, update_viewport_scale)
             .add_systems(
                 Update,
                 (
-                    navigate_spell_menu,
                     handle_battle_turn,
-                    update_spell_menu_ui,
                     update_bars,
                     update_damage_popups
                 ).run_if(in_state(BattlePhase::Active))
@@ -33,8 +35,7 @@ impl Plugin for CombatPlugin {
     }
 }
 
-fn setup_battle(mut commands: Commands, mut menu: ResMut<SpellMenu>) {
-    menu.selected = 0;
+fn setup_battle(mut commands: Commands) {
 
     // spawn player with hp and mp bars
     let player_x = -300.0;
@@ -92,32 +93,27 @@ fn setup_battle(mut commands: Commands, mut menu: ResMut<SpellMenu>) {
 
 fn handle_battle_turn(
     mut commands: Commands,
-    keys: Res<ButtonInput<KeyCode>>,
-    menu: Res<SpellMenu>,
+    mut turn_cmds: MessageReader<PlayerTurnCommand>,
     mut player_q: Query<(&mut Combatant, &Transform), (With<Player>, Without<Enemy>)>,
     mut enemy_q: Query<(&mut Combatant, &Transform), (With<Enemy>, Without<Player>)>,
 ){
+    let Some(PlayerTurnCommand(action_id)) = turn_cmds.read().last().copied() else {return;};
+
     let Ok((mut player, player_tf)) = player_q.single_mut() else {return;};
     let Ok((mut enemy, enemy_tf)) = enemy_q.single_mut() else {return;};
 
     if !player.is_alive() || !enemy.is_alive() {return;}
 
+    let Some(attack) = player.attacks.get(action_id).cloned() else {return;};
+
+    if player.mana < attack.mp_cost {return;}
+
+    player.spend_mana(attack.mp_cost);
+
     let player_pos = player_tf.translation.truncate();
     let enemy_pos = enemy_tf.translation.truncate();
 
-    if keys.just_pressed(KeyCode::Space) {
-        let attack = player.attacks[0].clone();
-        execute_turn(&mut commands, &mut player, player_pos, &mut enemy, enemy_pos, attack)
-    } else if keys.just_pressed(KeyCode::Enter) {
-        let spell_index = menu.selected + 1;
-        let Some(attack) = player.attacks.get(spell_index).cloned() else {return;};
-
-        if player.mana < attack.mp_cost { return; }
-
-        player.mana -= attack.mp_cost;
-        execute_turn(&mut commands, &mut player, player_pos, &mut enemy, enemy_pos, attack)
-    }
-
+    execute_turn(&mut commands, &mut player, player_pos, &mut enemy, enemy_pos, attack);
 }
 
 fn execute_turn(
