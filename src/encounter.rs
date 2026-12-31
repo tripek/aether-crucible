@@ -5,8 +5,19 @@ use crate::element::Element;
 
 #[derive(Clone)]
 pub struct EncounterOption {
-    pub title: &'static str,
     pub enemies: Vec<Combatant>
+}
+
+impl EncounterOption {
+    pub fn unique_elements(&self) -> Vec<Element> {
+        let mut elements = Vec::new();
+        for enemy in &self.enemies {
+            if !elements.contains(&enemy.element) {
+                elements.push(enemy.element);
+            }
+        }
+        elements
+    }
 }
 
 pub struct EnemyTemplate {
@@ -270,4 +281,19 @@ fn pick_enemies(roster: &[EnemyTemplate], battle_number: usize) -> Vec<Combatant
         }
     }
     enemies
+}
+
+pub fn generate_encounter_options(battle_number: usize) -> Vec<EncounterOption> {
+    let roster = enemy_roster();
+    if roster.is_empty() {
+        return Vec::new();
+    }
+
+    let option_count = rand::random_range(1..=3);
+    let mut options = Vec::with_capacity(option_count);
+    for _ in 0..option_count {
+        let enemies = pick_enemies(&roster, battle_number);
+        options.push(EncounterOption { enemies });
+    }
+    options
 }

@@ -4,7 +4,6 @@ use bevy::ui::Pressed;
 use bevy::ui_widgets::{ButtonPlugin, Button, observe, Activate};
 use crate::combatant::{Combatant, Enemy, Player};
 use crate::combat::{BattleEntity, SelectedTarget};
-use crate::element::Element;
 use crate::BattlePhase;
 
 const PANEL_BORDER: Color = Color::srgb(0.32, 0.36, 0.40);
@@ -273,7 +272,7 @@ pub fn setup_spell_menu(
                                             Pickable::IGNORE,
                                         )).with_children(|left_group| {
                                             left_group.spawn((
-                                                Text::new(format!("[{}]", element_tag(spell.element))),
+                                                Text::new(format!("[{}]", spell.element.tag())),
                                                 TextFont {
                                                     font_size: FontSize::Px(14.0),
                                                     ..default()
@@ -421,12 +420,12 @@ fn update_inspector_ui (
     title_color.0 = Color::srgb(1.0, 0.9, 0.35);
 
     if menu.selected == 0 {
-        title.0 = format!("{} [{}]", attack.name.to_uppercase(), element_tag(attack.element));
+        title.0 = format!("{} [{}]", attack.name.to_uppercase(), attack.element.tag());
         stats.0 = format!("{:.1}x {}", multiplier, matchup);
         stats_color.0 = Color::srgb(0.35, 0.85, 1.0);
         desc.0 = "BASIC ATTACK".to_string();
     } else {
-        title.0 = format!("{} [{}]  // COST: {} MP", attack.name.to_uppercase(), element_tag(attack.element), attack.mp_cost);
+        title.0 = format!("{} [{}]  // COST: {} MP", attack.name.to_uppercase(), attack.element.tag(), attack.mp_cost);
         if player.mana < attack.mp_cost {
             stats.0 = format!("INSUFFICIENT MP ({}/{})", player.mana, attack.mp_cost);
             stats_color.0 = Color::srgb(0.95, 0.35, 0.35);
@@ -492,15 +491,5 @@ fn update_action_button_visuals(
         } else {
             color.0 = Color::srgb(0.85,0.35,0.35);
         }
-    }
-}
-
-fn element_tag(element: Element) -> &'static str {
-    match element {
-        Element::Physical => "PHYS",
-        Element::Fire => "FIRE",
-        Element::Ice => "ICE",
-        Element::Lightning => "LTNG",
-        Element::Water => "WATR",
     }
 }

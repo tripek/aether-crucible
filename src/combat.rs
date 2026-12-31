@@ -7,12 +7,19 @@ use crate::{BattlePhase, GameState};
 use crate::encounter::generate_encounter;
 use crate::stat_bar::{spawn_bar, BarType, update_bars};
 use crate::spell_menu::{setup_spell_menu, SpellMenuPlugin, PlayerTurnCommand};
+use crate::victory_menu::VictoryMenuPlugin;
 
 pub struct CombatPlugin;
 #[derive(Component)]
 pub struct BattleEntity;
 #[derive(Resource, Default)]
 pub struct SelectedTarget(pub Option<Entity>);
+#[derive(Resource, Default)]
+pub struct RunState {
+    pub battle_number: usize,
+    pub saved_player: Option<Combatant>,
+    pub pending_encounter: Option<Vec<Combatant>>,
+}
 #[derive(Component, Clone, Copy)]
 struct EnemySlot(usize);
 #[derive(Component)]
@@ -26,31 +33,37 @@ impl Plugin for CombatPlugin {
         if !app.is_plugin_added::<SpellMenuPlugin>() {
             app.add_plugins(SpellMenuPlugin);
         }
+        if !app.is_plugin_added::<VictoryMenuPlugin>() {
+            app.add_plugins(VictoryMenuPlugin);
+        }
 
         app
             .init_resource::<SelectedTarget>()
-            .add_systems(OnEnter(GameState::Battle), (setup_battle, setup_spell_menu).chain())
+            .init_resource::<RunState>()
+            .add_systems(OnEnter(GameState::Battle), (reset_run_state, setup_battle, setup_spell_menu).chain())
+            .add_systems(OnEnter(BattlePhase::Transition), (cleanup_battle, setup_battle, setup_spell_menu, enter_active_phase).chain())
             .add_systems(Update, update_viewport_scale)
             .add_systems(
                 Update,
                 (
                     cycle_target,
                     handle_battle_turn,
+                    check_battle_victory,
                     update_target_indicator,
                     update_enemy_visuals,
                     update_bars,
                     update_damage_popups
                 ).chain().run_if(in_state(BattlePhase::Active))
             )
-            .add_systems(OnExit(GameState::Battle), cleanup_battle);
+            .add_systems(OnExit(GameState::Battle), (cleanup_battle, reset_run_state));
     }
 }
 
-fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarget>) {
+fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarget>, mut run_state: ResMut<RunState>) {
 
     // spawn player with hp and mp bars
     let player_x = -300.0;
-    let player_combatant = Combatant {
+    let player_combatant = run_state.saved_player.take().unwrap_or_else(|| Combatant {
         name: "Player",
         hp: 100,
         max_hp: 100,
@@ -59,7 +72,7 @@ fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarg
         mana_regen: 5,
         element: Element::Physical,
         attacks: starter_attacks()
-    };
+    });
 
     let player_id = commands.spawn((
         BattleEntity,
@@ -80,7 +93,7 @@ fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarg
         Visibility::Hidden
     ));
 
-    let encounter = generate_encounter(1);
+    let encounter = run_state.pending_encounter.take().unwrap_or_else(|| generate_encounter(run_state.battle_number));
 
     selected_target.0 = None;
     let count = encounter.len().min(MAX_ENEMIES);
@@ -312,4 +325,30 @@ fn update_enemy_visuals(mut enemy_q: Query<(&Combatant, &mut Sprite), With<Enemy
             sprite.color = enemy.element.color().with_alpha(0.2);
         }
     }
+}
+
+fn check_battle_victory(
+    mut run_state: ResMut<RunState>,
+    mut next_phase: ResMut<NextState<BattlePhase>>,
+    player_q: Query<&Combatant, (With<Player>, Without<Enemy>)>,
+    enemy_q: Query<&Combatant, (With<Enemy>, Without<Player>)>,
+) {
+    let Ok(player) = player_q.single() else {return;};
+    if !player.is_alive() || enemy_q.is_empty() {return;}
+
+    if !enemy_q.iter().any(|e| e.is_alive()) {
+        run_state.saved_player = Some(player.clone());
+        next_phase.set(BattlePhase::Victory);
+    }
+}
+
+fn enter_active_phase(mut next_phase: ResMut<NextState<BattlePhase>>) {
+    next_phase.set(BattlePhase::Active);
+}
+
+fn reset_run_state( mut run_state: ResMut<RunState>, mut next_phase: ResMut<NextState<BattlePhase>>, ) {
+    run_state.battle_number = 1;
+    run_state.saved_player = None;
+    run_state.pending_encounter = None;
+    next_phase.set(BattlePhase::Active);
 }

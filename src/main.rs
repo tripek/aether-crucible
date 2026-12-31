@@ -8,6 +8,7 @@ mod damage_popup;
 mod main_menu;
 mod pause_menu;
 mod encounter;
+mod victory_menu;
 
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
@@ -27,7 +28,9 @@ pub enum GameState {
 pub enum BattlePhase {
     #[default]
     Active,
-    Paused
+    Paused,
+    Victory,
+    Transition
 }
 
 fn main() {

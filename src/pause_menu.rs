@@ -87,6 +87,7 @@ fn toggle_pause_menu (
         match phase.get() {
             BattlePhase::Active => next_phase.set(BattlePhase::Paused),
             BattlePhase::Paused => next_phase.set(BattlePhase::Active),
+            BattlePhase::Victory | BattlePhase::Transition => {}
         }
     }
 }

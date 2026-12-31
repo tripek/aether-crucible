@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Element {
     Physical,
     Fire,
@@ -28,6 +28,16 @@ impl Element {
             Element::Lightning => Color::srgb(1.0,0.9,0.25),
             Element::Water => Color::srgb(0.2,0.2,1.0),
             _ => Color::WHITE,
+        }
+    }
+
+    pub fn tag(self) -> &'static str {
+        match self {
+            Element::Physical => "PHYS",
+            Element::Fire => "FIRE",
+            Element::Ice => "ICE",
+            Element::Lightning => "LTNG",
+            Element::Water => "WATR",
         }
     }
 }
