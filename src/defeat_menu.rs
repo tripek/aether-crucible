@@ -4,16 +4,24 @@ use bevy::ui_widgets::{observe,Activate,Button, ButtonPlugin};
 use crate::combat::RunState;
 use crate::{BattlePhase, GameState};
 
+const BUTTON_NORMAL: Color = Color::srgb(0.12, 0.12, 0.12);
 const BUTTON_HOVER: Color = Color::srgb(0.24,0.24,0.24);
 const BUTTON_PRESSED: Color = Color::srgb(0.48,0.48,0.48);
 
 pub struct DefeatMenuPlugin;
+#[derive(Resource, Default)]
+struct DefeatMenu {
+    selected: usize
+}
 
 #[derive(Component)]
 struct DefeatMenuUi;
 
-#[derive(Component)]
-struct  ReturnToTitleButton;
+#[derive(Component, Clone, Copy)]
+enum DefeatAction {
+    PlayAgain,
+    ReturnToTitle
+}
 
 impl Plugin for DefeatMenuPlugin {
     fn build(&self, app: &mut App) {
@@ -22,7 +30,7 @@ impl Plugin for DefeatMenuPlugin {
         }
 
 
-        app
+        app.init_resource::<DefeatMenu>()
             .add_systems(OnEnter(BattlePhase::Defeat), spawn_defeat_menu)
             .add_systems(
                 Update,
@@ -35,7 +43,44 @@ impl Plugin for DefeatMenuPlugin {
     }
 }
 
-fn spawn_defeat_menu(mut commands: Commands, run_state: Res<RunState>) {
+impl DefeatAction {
+    const ALL: [DefeatAction; 2] = [DefeatAction::PlayAgain, DefeatAction::ReturnToTitle];
+
+    fn index(self) -> usize {
+        match self {
+            DefeatAction::PlayAgain => 0,
+            DefeatAction::ReturnToTitle => 1,
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            DefeatAction::PlayAgain => "Play Again",
+            DefeatAction::ReturnToTitle => "Return to Title",
+        }
+    }
+
+    fn trigger(
+        self,
+        run_state: &mut RunState,
+        next_phase: &mut NextState<BattlePhase>,
+        next_game_state: &mut NextState<GameState>,
+    ) {
+        match self {
+            DefeatAction::PlayAgain => {
+                run_state.battle_number = 1;
+                run_state.saved_player = None;
+                run_state.pending_encounter = None;
+                next_phase.set(BattlePhase::Transition);
+            }
+            DefeatAction::ReturnToTitle => next_game_state.set(GameState::Menu),
+        }
+    }
+}
+
+fn spawn_defeat_menu(mut commands: Commands, run_state: Res<RunState>, mut menu: ResMut<DefeatMenu>) {
+    menu.selected = 0;
+
     commands.spawn((
         DefeatMenuUi,
         GlobalZIndex(10),
@@ -85,34 +130,43 @@ fn spawn_defeat_menu(mut commands: Commands, run_state: Res<RunState>) {
                 }
             ));
 
-            box_parent.spawn((
-                Button,
-                ReturnToTitleButton,
-                BackgroundColor(BUTTON_HOVER),
-                Node {
-                    width: Val::Px(260.0),
-                    height: Val::Px(48.0),
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::Center,
-                    ..default()
-                },
-                observe(
-                    move |_activate: On<Activate>,
-                          mut next_game_state: ResMut<NextState<GameState>>| {
-                        next_game_state.set(GameState::Menu);
-                    }),
-            ))
-                .with_children(|btn| {
-                    btn.spawn((
-                        Text::new("RETURN TO TITLE"),
-                        TextFont {
-                            font_size: FontSize::Px(20.0),
-                            ..default()
-                        },
-                        TextColor::WHITE,
-                        Pickable::IGNORE
-                    ));
-                });
+            for action in DefeatAction::ALL {
+                box_parent.spawn((
+                    Button,
+                    action,
+                    BackgroundColor(BUTTON_NORMAL),
+                    Node {
+                        width: Val::Px(260.0),
+                        height: Val::Px(48.0),
+                        align_items: AlignItems::Center,
+                        justify_content: JustifyContent::Center,
+                        ..default()
+                    },
+                    observe(
+                        move |_over: On<PointerOver>, mut menu: ResMut<DefeatMenu>| {
+                            menu.selected = action.index();
+                        }
+                    ),
+                    observe(
+                        move |_activate: On<Activate>,
+                              mut run_state: ResMut<RunState>,
+                              mut next_phase: ResMut<NextState<BattlePhase>>,
+                              mut next_game_state: ResMut<NextState<GameState>>| {
+                            action.trigger(&mut run_state, &mut next_phase, &mut next_game_state);
+                        }),
+                ))
+                    .with_children(|btn| {
+                        btn.spawn((
+                            Text::new(action.label()),
+                            TextFont {
+                                font_size: FontSize::Px(20.0),
+                                ..default()
+                            },
+                            TextColor::WHITE,
+                            Pickable::IGNORE
+                        ));
+                    });
+            }
         });
     });
 }
@@ -127,13 +181,16 @@ fn handle_defeat_menu_input(
 }
 
 fn update_defeat_button_visuals(
-    mut button_q: Query<(Has<Pressed>, &mut BackgroundColor), With<ReturnToTitleButton>>,
+    menu: Res<DefeatMenu>,
+    mut button_q: Query<(&DefeatAction, Has<Pressed>, &mut BackgroundColor)>,
 ) {
-    for (pressed, mut bg) in button_q.iter_mut() {
+    for (action, pressed, mut bg) in button_q.iter_mut() {
         bg.0 = if pressed {
             BUTTON_PRESSED
-        } else {
+        } else if action.index() == menu.selected {
             BUTTON_HOVER
+        } else {
+            BUTTON_NORMAL
         }
     }
 }
