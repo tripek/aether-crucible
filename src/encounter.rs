@@ -1,0 +1,273 @@
+use rand::seq::IndexedRandom;
+use crate::attack::Attack;
+use crate::combatant::Combatant;
+use crate::element::Element;
+
+#[derive(Clone)]
+pub struct EncounterOption {
+    pub title: &'static str,
+    pub enemies: Vec<Combatant>
+}
+
+pub struct EnemyTemplate {
+    pub tier: usize,
+    pub combatant: Combatant,
+}
+
+struct BattleRules{
+    min_enemies: usize,
+    max_enemies: usize,
+    min_tier: usize,
+    max_tier: usize,
+    max_high_tier: usize,
+}
+
+pub fn enemy_roster() -> Vec<EnemyTemplate> {
+    vec![
+        EnemyTemplate {
+            tier: 1,
+            combatant: Combatant {
+                name: "Frost Slime",
+                hp: 45,
+                max_hp: 45,
+                mana: 0,
+                max_mana: 20,
+                mana_regen: 2,
+                element: Element::Ice,
+                attacks: vec![Attack {
+                    name: "Chill Bump",
+                    element: Element::Ice,
+                    base_damage: 6,
+                    mp_cost: 0,
+                    mp_gain: 0,
+                }],
+            },
+        },
+        EnemyTemplate {
+            tier: 1,
+            combatant: Combatant {
+                name: "Ember Imp",
+                hp: 40,
+                max_hp: 40,
+                mana: 0,
+                max_mana: 20,
+                mana_regen: 2,
+                element: Element::Fire,
+                attacks: vec![Attack {
+                    name: "Spark Scratch",
+                    element: Element::Fire,
+                    base_damage: 8,
+                    mp_cost: 0,
+                    mp_gain: 0,
+                }],
+            },
+        },
+        EnemyTemplate {
+            tier: 1,
+            combatant: Combatant {
+                name: "Volt Wisp",
+                hp: 35,
+                max_hp: 35,
+                mana: 0,
+                max_mana: 20,
+                mana_regen: 2,
+                element: Element::Lightning,
+                attacks: vec![Attack {
+                    name: "Static Zap",
+                    element: Element::Lightning,
+                    base_damage: 7,
+                    mp_cost: 0,
+                    mp_gain: 0,
+                }],
+            },
+        },
+        EnemyTemplate{
+            tier: 2,
+            combatant: Combatant {
+                name: "Ice Golem",
+                hp: 80,
+                max_hp: 80,
+                mana: 0,
+                max_mana: 20,
+                mana_regen: 2,
+                element: Element::Ice,
+                attacks: vec![
+                    Attack {
+                        name: "Slam",
+                        element: Element::Ice,
+                        base_damage: 10,
+                        mp_cost: 0,
+                        mp_gain: 0,
+                    }]
+        }},
+        EnemyTemplate{
+            tier: 2,
+            combatant: Combatant {
+            name: "Fire Golem",
+            hp: 80,
+            max_hp: 80,
+            mana: 0,
+            max_mana: 20,
+            mana_regen: 2,
+            element: Element::Fire,
+            attacks: vec![
+                Attack {
+                    name: "Slam",
+                    element: Element::Fire,
+                    base_damage: 10,
+                    mp_cost: 0,
+                    mp_gain: 0,
+                }]
+            }
+        },
+        EnemyTemplate{
+            tier: 2,
+            combatant: Combatant {
+            name: "Water Golem",
+            hp: 80,
+            max_hp: 80,
+            mana: 0,
+            max_mana: 20,
+            mana_regen: 2,
+            element: Element::Water,
+            attacks: vec![
+                Attack {
+                    name: "Slam",
+                    element: Element::Water,
+                    base_damage: 10,
+                    mp_cost: 0,
+                    mp_gain: 0,
+                }]
+            }
+        },
+        EnemyTemplate{
+            tier: 2,
+            combatant: Combatant {
+                name: "Electric Golem",
+                hp: 80,
+                max_hp: 80,
+                mana: 0,
+                max_mana: 20,
+                mana_regen: 2,
+                element: Element::Lightning,
+                attacks: vec![
+                    Attack {
+                        name: "Slam",
+                        element: Element::Lightning,
+                        base_damage: 10,
+                        mp_cost: 0,
+                        mp_gain: 0,
+                    }]
+            }
+        },
+        EnemyTemplate {
+            tier: 3,
+            combatant: Combatant {
+                name: "Storm Titan",
+                hp: 130,
+                max_hp: 130,
+                mana: 0,
+                max_mana: 20,
+                mana_regen: 2,
+                element: Element::Lightning,
+                attacks: vec![Attack {
+                    name: "Thunder Cleave",
+                    element: Element::Lightning,
+                    base_damage: 16,
+                    mp_cost: 0,
+                    mp_gain: 0,
+                }],
+            },
+        },
+        EnemyTemplate {
+            tier: 3,
+            combatant: Combatant {
+                name: "Abyssal Hydra",
+                hp: 140,
+                max_hp: 140,
+                mana: 0,
+                max_mana: 20,
+                mana_regen: 2,
+                element: Element::Water,
+                attacks: vec![Attack {
+                    name: "Maelstrom",
+                    element: Element::Water,
+                    base_damage: 15,
+                    mp_cost: 0,
+                    mp_gain: 0,
+                }],
+            },
+        },
+    ]
+}
+
+fn rules_for_battle(battle_number: usize) -> BattleRules {
+    match battle_number {
+        1 => BattleRules { min_enemies: 1, max_enemies: 2, min_tier: 1, max_tier: 1, max_high_tier: 2 },
+        2 => BattleRules { min_enemies: 2, max_enemies: 3, min_tier: 1, max_tier: 1, max_high_tier: 3 },
+        3 => BattleRules { min_enemies: 2, max_enemies: 3, min_tier: 1, max_tier: 2, max_high_tier: 1 },
+        4 => BattleRules { min_enemies: 2, max_enemies: 3, min_tier: 1, max_tier: 2, max_high_tier: 2 },
+        5 => BattleRules { min_enemies: 1, max_enemies: 2, min_tier: 2, max_tier: 2, max_high_tier: 2 },
+        6 => BattleRules { min_enemies: 2, max_enemies: 3, min_tier: 2, max_tier: 2, max_high_tier: 3 },
+        7 => BattleRules { min_enemies: 2, max_enemies: 3, min_tier: 2, max_tier: 3, max_high_tier: 1 },
+        8 => BattleRules { min_enemies: 2, max_enemies: 3, min_tier: 2, max_tier: 3, max_high_tier: 2 },
+        9 => BattleRules { min_enemies: 1, max_enemies: 2, min_tier: 3, max_tier: 3, max_high_tier: 2 },
+        _ => BattleRules { min_enemies: 2, max_enemies: 3, min_tier: 3, max_tier: 3, max_high_tier: 3 },
+    }
+}
+
+pub fn generate_encounter(battle_number: usize) -> Vec<Combatant> {
+    let roster = enemy_roster();
+    pick_enemies(&roster, battle_number)
+}
+
+fn pick_enemies(roster: &[EnemyTemplate], battle_number: usize) -> Vec<Combatant> {
+    if roster.is_empty() {
+        return Vec::new();
+    }
+
+    let rules = rules_for_battle(battle_number);
+    let mut pool: Vec<&EnemyTemplate> = roster
+        .iter()
+        .filter(|e| e.tier >= rules.min_tier && e.tier <= rules.max_tier)
+        .collect();
+
+    if pool.is_empty() {
+        let max_available = roster.iter().map(|e| e.tier).max().unwrap_or(1);
+        pool = roster.iter().filter(|e| e.tier == max_available).collect();
+    }
+
+    let low_pool: Vec<&EnemyTemplate> = pool
+        .iter()
+        .copied()
+        .filter(|e| e.tier < rules.max_tier)
+        .collect();
+
+    let max_count = if low_pool.is_empty() {
+        rules.max_enemies.min(rules.max_high_tier)
+    } else {
+        rules.max_enemies
+    }.max(1);
+    let min_count = rules.min_enemies.min(max_count);
+
+    let mut rng = rand::rng();
+    let count = rand::random_range(min_count..=max_count);
+    let mut enemies = Vec::with_capacity(count);
+    let mut high_tier_count = 0;
+
+    for _ in 0..count {
+        let active_pool = if high_tier_count >= rules.max_high_tier && !low_pool.is_empty() {
+            &low_pool
+        } else {
+            &pool
+        };
+
+        if let Some(template) = active_pool.choose(&mut rng) {
+            if template.tier == rules.max_tier {
+                high_tier_count += 1;
+            }
+            enemies.push(template.combatant.clone());
+        }
+    }
+    enemies
+}

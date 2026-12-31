@@ -1,10 +1,10 @@
-use bevy::asset::uuid::Version::Max;
 use bevy::prelude::*;
 use crate::attack::{starter_attacks, Attack};
 use crate::combatant::{Combatant, Enemy, Player};
 use crate::damage_popup::{spawn_damage_popup, update_damage_popups};
 use crate::element::Element;
 use crate::{BattlePhase, GameState};
+use crate::encounter::generate_encounter;
 use crate::stat_bar::{spawn_bar, BarType, update_bars};
 use crate::spell_menu::{setup_spell_menu, SpellMenuPlugin, PlayerTurnCommand};
 
@@ -80,59 +80,7 @@ fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarg
         Visibility::Hidden
     ));
 
-    let encounter = vec![
-        Combatant {
-            name: "Ice Golem",
-            hp: 80,
-            max_hp: 80,
-            mana: 0,
-            max_mana: 20,
-            mana_regen: 2,
-            element: Element::Ice,
-            attacks: vec![
-                Attack {
-                    name: "Slam",
-                    element: Element::Ice,
-                    base_damage: 10,
-                    mp_cost: 0,
-                    mp_gain: 0,
-                }]
-        },
-        Combatant {
-            name: "Fire Golem",
-            hp: 80,
-            max_hp: 80,
-            mana: 0,
-            max_mana: 20,
-            mana_regen: 2,
-            element: Element::Fire,
-            attacks: vec![
-                Attack {
-                    name: "Slam",
-                    element: Element::Fire,
-                    base_damage: 10,
-                    mp_cost: 0,
-                    mp_gain: 0,
-                }]
-        },
-        Combatant {
-            name: "Water Golem",
-            hp: 80,
-            max_hp: 80,
-            mana: 0,
-            max_mana: 20,
-            mana_regen: 2,
-            element: Element::Water,
-            attacks: vec![
-                Attack {
-                    name: "Slam",
-                    element: Element::Water,
-                    base_damage: 10,
-                    mp_cost: 0,
-                    mp_gain: 0,
-                }]
-        },
-    ];
+    let encounter = generate_encounter(1);
 
     selected_target.0 = None;
     let count = encounter.len().min(MAX_ENEMIES);

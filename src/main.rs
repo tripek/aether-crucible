@@ -7,6 +7,7 @@ mod spell_menu;
 mod damage_popup;
 mod main_menu;
 mod pause_menu;
+mod encounter;
 
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;

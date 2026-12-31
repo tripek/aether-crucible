@@ -15,7 +15,7 @@ impl Element {
     pub fn multiplier(self, defender: Element) -> f32 {
         use Element::*;
         match (self, defender) {
-            (Fire, Ice) | (Ice, Lightning) | (Lightning, Water) | (Water, Fire) => 1.5,
+            (Fire, Ice) | (Ice, Lightning) | (Lightning, Water) | (Water, Fire) => 2.0,
             (Ice, Fire) | (Lightning, Ice) |(Water, Lightning) | (Fire, Water) => 0.5,
             _ => 1.0
         }
