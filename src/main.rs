@@ -9,6 +9,7 @@ mod main_menu;
 mod pause_menu;
 mod encounter;
 mod victory_menu;
+mod defeat_menu;
 
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
@@ -30,6 +31,7 @@ pub enum BattlePhase {
     Active,
     Paused,
     Victory,
+    Defeat,
     Transition
 }
 

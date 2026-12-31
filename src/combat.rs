@@ -1,9 +1,11 @@
 use bevy::prelude::*;
+use bevy::tasks::futures_lite::StreamExt;
 use crate::attack::{starter_attacks, Attack};
 use crate::combatant::{Combatant, Enemy, Player};
 use crate::damage_popup::{spawn_damage_popup, update_damage_popups};
 use crate::element::Element;
 use crate::{BattlePhase, GameState};
+use crate::defeat_menu::DefeatMenuPlugin;
 use crate::encounter::generate_encounter;
 use crate::stat_bar::{spawn_bar, BarType, update_bars};
 use crate::spell_menu::{setup_spell_menu, SpellMenuPlugin, PlayerTurnCommand};
@@ -35,6 +37,9 @@ impl Plugin for CombatPlugin {
         }
         if !app.is_plugin_added::<VictoryMenuPlugin>() {
             app.add_plugins(VictoryMenuPlugin);
+        }
+        if !app.is_plugin_added::<DefeatMenuPlugin>() {
+            app.add_plugins(DefeatMenuPlugin);
         }
 
         app
@@ -334,7 +339,11 @@ fn check_battle_victory(
     enemy_q: Query<&Combatant, (With<Enemy>, Without<Player>)>,
 ) {
     let Ok(player) = player_q.single() else {return;};
-    if !player.is_alive() || enemy_q.is_empty() {return;}
+    if !player.is_alive() {
+        next_phase.set(BattlePhase::Defeat);
+        return;
+    }
+    if enemy_q.is_empty() {return;}
 
     if !enemy_q.iter().any(|e| e.is_alive()) {
         run_state.saved_player = Some(player.clone());
