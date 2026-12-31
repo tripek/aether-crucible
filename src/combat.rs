@@ -1,3 +1,4 @@
+use bevy::asset::uuid::Version::Max;
 use bevy::prelude::*;
 use crate::attack::{starter_attacks, Attack};
 use crate::combatant::{Combatant, Enemy, Player};
@@ -10,9 +11,15 @@ use crate::spell_menu::{setup_spell_menu, SpellMenuPlugin, PlayerTurnCommand};
 pub struct CombatPlugin;
 #[derive(Component)]
 pub struct BattleEntity;
-
+#[derive(Resource, Default)]
+pub struct SelectedTarget(pub Option<Entity>);
+#[derive(Component, Clone, Copy)]
+struct EnemySlot(usize);
+#[derive(Component)]
+struct TargetIndicator;
 const BASE_WIDTH: f32 = 1280.0;
 const BASE_HEIGHT: f32 = 720.0;
+const MAX_ENEMIES: usize = 3;
 
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
@@ -21,21 +28,25 @@ impl Plugin for CombatPlugin {
         }
 
         app
+            .init_resource::<SelectedTarget>()
             .add_systems(OnEnter(GameState::Battle), (setup_battle, setup_spell_menu).chain())
             .add_systems(Update, update_viewport_scale)
             .add_systems(
                 Update,
                 (
+                    cycle_target,
                     handle_battle_turn,
+                    update_target_indicator,
+                    update_enemy_visuals,
                     update_bars,
                     update_damage_popups
-                ).run_if(in_state(BattlePhase::Active))
+                ).chain().run_if(in_state(BattlePhase::Active))
             )
             .add_systems(OnExit(GameState::Battle), cleanup_battle);
     }
 }
 
-fn setup_battle(mut commands: Commands) {
+fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarget>) {
 
     // spawn player with hp and mp bars
     let player_x = -300.0;
@@ -61,14 +72,17 @@ fn setup_battle(mut commands: Commands) {
     spawn_bar(&mut commands, player_id, BarType::Hp, player_x, 70.0, 110.0, 20.0, Color::srgb(0.2,0.9,0.3), Color::BLACK);
     spawn_bar(&mut commands, player_id, BarType::Mp, player_x, 50.0, 110.0, 16.0, Color::srgb(0.2,0.6,1.0), Color::BLACK);
 
-    // spawn enemy with hp and mp bars
-    let enemy_x = 300.0;
-
-    let enemy_id = commands.spawn((
+    commands.spawn((
         BattleEntity,
-        Enemy,
+        TargetIndicator,
+        Sprite::from_color(Color::srgb(1.0,0.9,0.35), vec2(94.0, 94.0)),
+        Transform::from_xyz(0.0, 0.0, -1.0),
+        Visibility::Hidden
+    ));
+
+    let encounter = vec![
         Combatant {
-            name: "Golem",
+            name: "Ice Golem",
             hp: 80,
             max_hp: 80,
             mana: 0,
@@ -84,25 +98,94 @@ fn setup_battle(mut commands: Commands) {
                     mp_gain: 0,
                 }]
         },
-        Sprite::from_color(Color::srgb(0.3,0.7,1.0), vec2(80.0, 80.0)),
-        Transform::from_xyz(enemy_x, 0.0, 0.0),
-    )).id();
+        Combatant {
+            name: "Fire Golem",
+            hp: 80,
+            max_hp: 80,
+            mana: 0,
+            max_mana: 20,
+            mana_regen: 2,
+            element: Element::Fire,
+            attacks: vec![
+                Attack {
+                    name: "Slam",
+                    element: Element::Fire,
+                    base_damage: 10,
+                    mp_cost: 0,
+                    mp_gain: 0,
+                }]
+        },
+        Combatant {
+            name: "Water Golem",
+            hp: 80,
+            max_hp: 80,
+            mana: 0,
+            max_mana: 20,
+            mana_regen: 2,
+            element: Element::Water,
+            attacks: vec![
+                Attack {
+                    name: "Slam",
+                    element: Element::Water,
+                    base_damage: 10,
+                    mp_cost: 0,
+                    mp_gain: 0,
+                }]
+        },
+    ];
 
-    spawn_bar(&mut commands, enemy_id, BarType::Hp, enemy_x, 70.0, 110.0, 20.0, Color::srgb(0.9,0.25,0.25), Color::BLACK);
+    selected_target.0 = None;
+    let count = encounter.len().min(MAX_ENEMIES);
+    let positions = enemy_positions(count);
+
+    for (slot, enemy_combatant) in encounter.into_iter().take(MAX_ENEMIES).enumerate() {
+        let pos = positions[slot];
+        let color = enemy_combatant.element.color();
+
+        let enemy_id = commands.spawn((
+            BattleEntity,
+            Enemy,
+            EnemySlot(slot),
+            enemy_combatant,
+            Sprite::from_color(color, vec2(80.0, 80.0)),
+            Transform::from_xyz(pos.x, pos.y, 0.0),
+            Pickable::default()
+        )).observe(on_enemy_clicked).id();
+
+        spawn_bar(
+            &mut commands,
+            enemy_id,
+            BarType::Hp,
+            pos.x,
+            pos.y+ 70.0,
+            110.0,
+            20.0,
+            Color::srgb(0.9,0.25,0.25),
+            Color::BLACK
+        );
+
+        if selected_target.0.is_none() {
+            selected_target.0 = Some(enemy_id);
+        }
+    }
 }
 
 fn handle_battle_turn(
     mut commands: Commands,
     mut turn_cmds: MessageReader<PlayerTurnCommand>,
+    mut target: ResMut<SelectedTarget>,
     mut player_q: Query<(&mut Combatant, &Transform), (With<Player>, Without<Enemy>)>,
-    mut enemy_q: Query<(&mut Combatant, &Transform), (With<Enemy>, Without<Player>)>,
+    mut enemy_q: Query<(Entity, &mut Combatant, &Transform, &EnemySlot), (With<Enemy>, Without<Player>)>,
 ){
     let Some(PlayerTurnCommand(action_id)) = turn_cmds.read().last().copied() else {return;};
 
     let Ok((mut player, player_tf)) = player_q.single_mut() else {return;};
-    let Ok((mut enemy, enemy_tf)) = enemy_q.single_mut() else {return;};
+    if !player.is_alive() {return;}
 
-    if !player.is_alive() || !enemy.is_alive() {return;}
+    let Some(target_entity) = target.0 else {return;};
+
+    let target_alive = enemy_q.get(target_entity).map_or(false, |(_,e,_,_)| e.is_alive());
+    if !target_alive {return;}
 
     let Some(attack) = player.attacks.get(action_id).cloned() else {return;};
 
@@ -111,49 +194,69 @@ fn handle_battle_turn(
     player.spend_mana(attack.mp_cost);
 
     let player_pos = player_tf.translation.truncate();
-    let enemy_pos = enemy_tf.translation.truncate();
 
-    execute_turn(&mut commands, &mut player, player_pos, &mut enemy, enemy_pos, attack);
+    execute_turn(&mut commands, &mut player, player_pos, target_entity, &mut target, &mut enemy_q, attack);
 }
 
 fn execute_turn(
     commands: &mut Commands,
     player: &mut Combatant,
     player_pos: Vec2,
-    enemy: &mut Combatant,
-    enemy_pos: Vec2,
+    target_entity: Entity,
+    selected_target: &mut SelectedTarget,
+    enemy_q: &mut Query<(Entity, &mut Combatant, &Transform, &EnemySlot), (With<Enemy>, Without<Player>)>,
     attack: Attack
 ){
     player.gain_mana(attack.mp_gain);
 
-    let mlt = attack.element.clone().multiplier(enemy.element.clone());
-    let dmg = (attack.base_damage as f32 * mlt).round() as i32;
-    enemy.take_damage(dmg);
+    let target_died = {
+        let Ok((_, mut enemy, enemy_tf, _)) = enemy_q.get_mut(target_entity) else {return;};
+        let enemy_pos = enemy_tf.translation.truncate();
+        let mlt = attack.element.clone().multiplier(enemy.element.clone());
+        let dmg = (attack.base_damage as f32 * mlt).round() as i32;
+        enemy.take_damage(dmg);
 
-    spawn_damage_popup(
-        commands,
-        enemy_pos + vec2(0.0, 95.0),
-        dmg,
-        mlt,
-        attack.element.color()
-    );
+        spawn_damage_popup(
+            commands,
+            enemy_pos + vec2(0.0, 95.0),
+            dmg,
+            mlt,
+            attack.element.color()
+        );
+        !enemy.is_alive()
+    };
 
-    if !enemy.is_alive() { return; }
+    let mut alive_slots: [Option<(Entity, Attack)>; MAX_ENEMIES] = Default::default();
 
-    let enemy_attack = &enemy.attacks[0];
-    player.take_damage(enemy_attack.base_damage);
+    for (entity, enemy, _, slot) in enemy_q.iter() {
+        if enemy.is_alive() && slot.0 < MAX_ENEMIES {
+            alive_slots[slot.0] = Some((entity, enemy.attacks[0].clone()));
+        }
+    }
+
+    let alive: Vec<(Entity, Attack)> = alive_slots.into_iter().flatten().collect();
+
+    if target_died {
+        selected_target.0 = alive.first().map(|(entity,_)| *entity);
+    }
+
+    if alive.is_empty() {
+        return;
+    }
+
+
+    for(i, (_, enemy_attack)) in alive.iter().enumerate() {
+        player.take_damage(enemy_attack.base_damage);
+        spawn_damage_popup(
+            commands,
+            player_pos + vec2(0.0, 95.0 + i as f32 * 28.0),
+            enemy_attack.base_damage,
+            1.0,
+            enemy_attack.element.color(),
+        );
+    }
+
     player.regen_mana();
-
-    spawn_damage_popup(
-        commands,
-        player_pos + vec2(0.0, 95.0),
-        enemy_attack.base_damage,
-        1.0,
-        enemy_attack.element.color(),
-    );
-
-    if !player.is_alive() { return; }
-
 }
 
 fn update_viewport_scale (window_q: Query<&Window>, mut ui_scale: ResMut<UiScale>) {
@@ -163,8 +266,102 @@ fn update_viewport_scale (window_q: Query<&Window>, mut ui_scale: ResMut<UiScale
     ui_scale.0 = (window.width() / BASE_WIDTH).min(window.height() /  BASE_HEIGHT);
 }
 
-fn cleanup_battle(mut commands: Commands, battle_q: Query<Entity, With<BattleEntity>>) {
+fn cleanup_battle(
+    mut commands: Commands,
+    mut selected_target: ResMut<SelectedTarget>,
+    battle_q: Query<Entity, With<BattleEntity>>
+) {
+    selected_target.0 = None;
     for entity in battle_q.iter() {
         commands.entity(entity).despawn();
+    }
+}
+
+fn on_enemy_clicked(
+    click: On<PointerClick>,
+    phase: Option<Res<State<BattlePhase>>>,
+    mut target: ResMut<SelectedTarget>,
+    enemy_q: Query<&Combatant, With<Enemy>>,
+) {
+    if click.button != PointerButton::Primary {return;};
+    if phase.as_deref().map(|s| s.get()) != Some(&BattlePhase::Active) {return;};
+
+    if let Ok(enemy) = enemy_q.get(click.entity) {
+        if enemy.is_alive() {
+            target.0 = Some(click.entity);
+        }
+    }
+}
+
+fn enemy_positions(count: usize) -> &'static [Vec2] {
+    match count {
+        1 => const {&[Vec2::new(300.0,60.0)]},
+        2 => const {&[Vec2::new(220.0,100.0), Vec2::new(380.0,20.0)]},
+        _ => const {&[Vec2::new(140.0,20.0), Vec2::new(310.0, 125.0), Vec2::new(480.0,20.0)]},
+    }
+}
+
+fn cycle_target(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut target: ResMut<SelectedTarget>,
+    enemy_q: Query<(Entity, &Combatant, &EnemySlot), With<Enemy>>,
+) {
+    let mut slots: [Option<Entity>; MAX_ENEMIES] = [None; MAX_ENEMIES];
+
+    for (entity, enemy, slot) in enemy_q.iter() {
+        if enemy.is_alive() && slot.0 < MAX_ENEMIES {
+            slots[slot.0] = Some(entity);
+        }
+    }
+
+    let alive: Vec<Entity> = slots.into_iter().flatten().collect();
+    if alive.is_empty() {
+        target.0 = None;
+        return;
+    }
+
+    let Some(current) = target.0 else {
+        target.0 = Some(alive[0]);
+        return;
+    };
+
+    let Some(current_id) = alive.iter().position(|&a| a == current) else {
+        target.0 = Some(alive[0]);
+        return;
+    };
+
+    let len = alive.len();
+    if keys.just_pressed(KeyCode::ArrowLeft) {
+        target.0 = Some(alive[(current_id + len - 1) % len]);
+    } else if keys.just_pressed(KeyCode::ArrowRight) || keys.just_pressed(KeyCode::Tab) {
+        target.0 = Some(alive[(current_id + 1) % len]);
+    }
+}
+
+fn update_target_indicator(
+    target: Res<SelectedTarget>,
+    enemy_q: Query<(&Combatant, &Transform), (With<Enemy>, Without<TargetIndicator>)>,
+    mut indicator_q: Query<(&mut Transform, &mut Visibility), With<TargetIndicator>>,
+) {
+    let Ok((mut tf, mut vis)) = indicator_q.single_mut() else {return;};
+
+    if let Some(target_entity) = target.0 {
+        if let Ok((enemy, enemy_tf)) = enemy_q.get(target_entity) {
+            if enemy.is_alive() {
+                tf.translation = Vec3::new(enemy_tf.translation.x, enemy_tf.translation.y, -1.0);
+                *vis = Visibility::Visible;
+                return;
+            }
+        }
+    }
+
+    *vis = Visibility::Hidden;
+}
+
+fn update_enemy_visuals(mut enemy_q: Query<(&Combatant, &mut Sprite), With<Enemy>>) {
+    for (enemy, mut sprite) in &mut enemy_q {
+        if !enemy.is_alive() {
+            sprite.color = enemy.element.color().with_alpha(0.2);
+        }
     }
 }

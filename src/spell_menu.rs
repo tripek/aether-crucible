@@ -3,7 +3,7 @@ use bevy::prelude::*;
 use bevy::ui::Pressed;
 use bevy::ui_widgets::{ButtonPlugin, Button, observe, Activate};
 use crate::combatant::{Combatant, Enemy, Player};
-use crate::combat::BattleEntity;
+use crate::combat::{BattleEntity, SelectedTarget};
 use crate::element::Element;
 use crate::BattlePhase;
 
@@ -372,23 +372,25 @@ pub fn setup_spell_menu(
 
 fn update_inspector_ui (
     menu: Res<SpellMenu>,
+    target: Res<SelectedTarget>,
     player_q: Query<&Combatant, (With<Player>, Without<Enemy>)>,
     enemy_q: Query<&Combatant, (With<Enemy>, Without<Player>)>,
     mut title_q: Query<(&mut Text, &mut TextColor),(With<InspectorTitleText>, Without<InspectorDescText>, Without<InspectorStatsText>)>,
     mut stats_q: Query<(&mut Text, &mut TextColor),(With<InspectorStatsText>, Without<InspectorDescText>, Without<InspectorTitleText>)>,
-    mut desc_q: Query<(&mut Text, &mut TextColor),(With<InspectorDescText>, Without<InspectorTitleText>, Without<InspectorStatsText>)>,
+    mut desc_q: Query<&mut Text,(With<InspectorDescText>, Without<InspectorTitleText>, Without<InspectorStatsText>)>,
 ) {
     let Ok(player) = player_q.single() else {return;};
-    let Ok(enemy) = enemy_q.single() else {return;};
 
     let Ok((mut title, mut title_color)) = title_q.single_mut() else {return;};
     let Ok((mut stats, mut stats_color)) = stats_q.single_mut() else {return;};
-    let Ok((mut desc, mut desc_color)) = desc_q.single_mut() else {return;};
+    let Ok(mut desc) = desc_q.single_mut() else {return;};
 
-    if !enemy.is_alive() {
+    let any_enemy_alive = enemy_q.iter().any(|e| e.is_alive());
+
+    if !any_enemy_alive {
         title.0 = "Victory".to_string();
         title_color.0 = Color::srgb(0.35, 1.0, 0.55);
-        stats.0 = format!("{} DEFEATED", enemy.name.to_uppercase());
+        stats.0 = "ALL ENEMIES DEFEATED".to_string();
         stats_color.0 = Color::srgb(0.8, 0.8, 0.8);
         desc.0 = "Press ESC to return to title".to_string();
         return;
@@ -403,6 +405,8 @@ fn update_inspector_ui (
         return;
     }
 
+    let Some(target_entity) = target.0 else {return;};
+    let Ok(enemy) = enemy_q.get(target_entity) else {return;};
     let Some(attack) = player.attacks.get(menu.selected) else {return;};
 
     let multiplier = attack.element.multiplier(enemy.element);
