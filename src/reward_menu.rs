@@ -113,7 +113,10 @@ struct RewardMenu {
     options: Vec<Reward>,
 }
 #[derive(Message, Clone, Copy)]
-struct SelectRewardCommand(usize);
+enum SelectRewardCommand {
+    Pick(usize),
+    Skip
+}
 #[derive(Component)]
 struct RewardMenuUi;
 #[derive(Component, Clone, Copy)]
@@ -129,6 +132,7 @@ fn setup_reward_menu(
     let next_battle = run_state.battle_number + 1;
     menu.selected = 0;
     menu.options = generate_reward_options(run_state.saved_player.as_ref(), REWARD_CHOICES);
+    let skip_index = menu.options.len();
 
     commands.spawn((
         BattleEntity,
@@ -216,7 +220,7 @@ fn setup_reward_menu(
                             }),
                             observe(move |_activate: On<Activate>, mut menu: ResMut<RewardMenu>, mut cmd: MessageWriter<SelectRewardCommand>| {
                                 menu.selected = id;
-                                cmd.write(SelectRewardCommand(id));
+                                cmd.write(SelectRewardCommand::Pick(id));
                             })
                         )).with_children(|card| {
                             card.spawn((
@@ -273,6 +277,39 @@ fn setup_reward_menu(
                         });
                     }
                 });
+
+                fr.spawn((
+                    Button,
+                    RewardedCardButton {index: skip_index},
+                    BackgroundColor(CARD_NORMAL),
+                    Node {
+                        width: Val::Px(220.0),
+                        height: Val::Px(44.0),
+                        margin: UiRect::top(Val::Px(4.0)),
+                        align_items: AlignItems::Center,
+                        justify_content: JustifyContent::Center,
+                        ..default()
+                    },
+                    observe(move |_over: On<PointerOver>, mut menu: ResMut<RewardMenu>| {
+                        menu.selected = skip_index;
+                    }),
+                    observe(move |_activate: On<Activate>,
+                                  mut menu: ResMut<RewardMenu>,
+                                  mut cmd: MessageWriter<SelectRewardCommand>| {
+                        menu.selected = skip_index;
+                        cmd.write(SelectRewardCommand::Skip);
+                    }),
+                )).with_children((|btn| {
+                    btn.spawn((
+                        Text::new("SKIP"),
+                        TextFont {
+                            font_size: FontSize::Px(16.0),
+                            ..default()
+                        },
+                        TextColor(Color::srgb(0.75, 0.80, 0.85)),
+                        Pickable::IGNORE,
+                    ));
+                }));
             });
         });
     });
@@ -289,15 +326,23 @@ fn navigate_reward_menu(
     mut menu: ResMut<RewardMenu>,
     mut cmd: MessageWriter<SelectRewardCommand>
 ) {
-    let count = menu.options.len();
-    if count == 0 {return;}
+    let skip_index = menu.options.len();
+    let total = skip_index + 1;
 
-    if keys.just_pressed(KeyCode::ArrowLeft) || keys.just_pressed(KeyCode::ArrowUp) {
-        menu.selected = (menu.selected + count - 1) % count;
-    } else if keys.just_pressed(KeyCode::ArrowRight) || keys.just_pressed(KeyCode::ArrowDown) {
-        menu.selected = (menu.selected + 1) % count;
+    if keys.just_pressed(KeyCode::ArrowLeft)  {
+        menu.selected = (menu.selected + total - 1) % total;
+    } else if keys.just_pressed(KeyCode::ArrowRight)  {
+        menu.selected = (menu.selected + 1) % total;
+    } else if keys.just_pressed(KeyCode::ArrowUp)  {
+        menu.selected = if menu.selected == skip_index { 0 } else { skip_index };
+    } else if keys.just_pressed(KeyCode::ArrowDown)  {
+        menu.selected = if menu.selected < skip_index { skip_index } else { 0 };
     } else if keys.just_pressed(KeyCode::Enter) || keys.just_pressed(KeyCode::Space) {
-        cmd.write(SelectRewardCommand(menu.selected));
+        if menu.selected == skip_index{
+            cmd.write(SelectRewardCommand::Skip);
+        } else {
+            cmd.write(SelectRewardCommand::Pick(menu.selected));
+        }
     }
 }
 
@@ -323,13 +368,17 @@ fn handle_select_reward_command(
     mut run_state: ResMut<RunState>,
     mut next_phase: ResMut<NextState<BattlePhase>>
 ) {
-    let Some(SelectRewardCommand(id)) = cmds.read().last().copied() else { return; };
-    let Some(reward) = menu.options.get(id) else { return; };
+    let Some(cmd) = cmds.read().last().copied() else {return;};
 
-    if let Some(player) = run_state.saved_player.as_mut() {
-        reward.apply(player);
+    match cmd {
+        SelectRewardCommand::Pick(id) => {
+            let Some(reward) = menu.options.get(id) else { return; };
+            if let Some(player) = run_state.saved_player.as_mut() {
+                reward.apply(player);
+            }
+        }
+        SelectRewardCommand::Skip => {}
     }
-
     next_phase.set(BattlePhase::Victory);
 }
 
