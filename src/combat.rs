@@ -6,7 +6,7 @@ use crate::element::Element;
 use crate::{BattlePhase, GameState};
 use crate::battle_hud::{spawn_battle_hud, update_battle_hud};
 use crate::defeat_menu::DefeatMenuPlugin;
-use crate::encounter::generate_encounter;
+use crate::encounter::{boss_count, generate_encounter};
 use crate::reward_menu::RewardMenuPlugin;
 use crate::stat_bar::{spawn_bar, BarType, update_bars};
 use crate::spell_menu::{setup_spell_menu, SpellMenuPlugin, PlayerTurnCommand, SpellMenu};
@@ -22,6 +22,7 @@ pub struct RunState {
     pub battle_number: usize,
     pub saved_player: Option<Combatant>,
     pub pending_encounter: Option<Vec<Combatant>>,
+    pub defeated_bosses: Vec<&'static str>,
 }
 #[derive(Component, Clone, Copy)]
 struct EnemySlot(usize);
@@ -99,7 +100,7 @@ fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarg
     spawn_bar(&mut commands, player_id, BarType::Hp, player_x, 70.0, 110.0, 20.0, Color::srgb(0.2,0.9,0.3), Color::BLACK);
     spawn_bar(&mut commands, player_id, BarType::Mp, player_x, 50.0, 110.0, 16.0, Color::srgb(0.2,0.6,1.0), Color::BLACK);
 
-    let encounter = run_state.pending_encounter.take().unwrap_or_else(|| generate_encounter(run_state.battle_number));
+    let encounter = run_state.pending_encounter.take().unwrap_or_else(|| generate_encounter(run_state.battle_number, &run_state.defeated_bosses));
 
     selected_target.0 = None;
     let count = encounter.len().min(MAX_ENEMIES);
@@ -108,13 +109,17 @@ fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarg
     for (slot, enemy_combatant) in encounter.into_iter().take(MAX_ENEMIES).enumerate() {
         let pos = positions[slot];
         let color = enemy_combatant.element.color();
+        let is_boss = enemy_combatant.is_boss;
+
+        let sprite_size = if is_boss {vec2(120.0, 120.0)} else {vec2(80.0, 80.0)};
+        let indicator_size = sprite_size + vec2(14.0, 14.0);
 
         let enemy_id = commands.spawn((
             BattleEntity,
             Enemy,
             EnemySlot(slot),
             enemy_combatant,
-            Sprite::from_color(color, vec2(80.0, 80.0)),
+            Sprite::from_color(color, sprite_size),
             Transform::from_xyz(pos.x, pos.y, 0.0),
             Pickable::default()
         )).observe(on_enemy_clicked).id();
@@ -122,22 +127,48 @@ fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarg
         commands.spawn((
             BattleEntity,
             TargetIndicator(enemy_id),
-            Sprite::from_color(Color::srgb(1.0,0.9,0.35), vec2(94.0, 94.0)),
+            Sprite::from_color(Color::srgb(1.0,0.9,0.35), indicator_size),
             Transform::from_xyz(pos.x, pos.y, -1.0),
             Visibility::Hidden
         ));
 
-        spawn_bar(
-            &mut commands,
-            enemy_id,
-            BarType::Hp,
-            pos.x,
-            pos.y+ 70.0,
-            110.0,
-            20.0,
-            Color::srgb(0.9,0.25,0.25),
-            Color::BLACK
-        );
+        if is_boss {
+            spawn_bar(
+                &mut commands,
+                enemy_id,
+                BarType::Hp,
+                pos.x,
+                pos.y + 92.0,
+                160.0,
+                22.0,
+                Color::srgb(0.9, 0.25, 0.25),
+                Color::BLACK
+            );
+            spawn_bar(
+                &mut commands,
+                enemy_id,
+                BarType::Mp,
+                pos.x,
+                pos.y + 70.0,
+                160.0,
+                22.0,
+                Color::srgb(0.85, 0.35, 1.0),
+                Color::BLACK
+            );
+
+        } else {
+            spawn_bar(
+                &mut commands,
+                enemy_id,
+                BarType::Hp,
+                pos.x,
+                pos.y + 70.0,
+                110.0,
+                20.0,
+                Color::srgb(0.9, 0.25, 0.25),
+                Color::BLACK
+            );
+        }
 
         if selected_target.0.is_none() {
             selected_target.0 = Some(enemy_id);
@@ -230,18 +261,18 @@ fn execute_turn(
         }
     };
 
-    let mut alive_slots: [Option<(Entity, Attack)>; MAX_ENEMIES] = Default::default();
+    let mut alive_slots: [Option<(Entity)>; MAX_ENEMIES] = Default::default();
 
     for (entity, enemy, _, slot) in enemy_q.iter() {
         if enemy.is_alive() && slot.0 < MAX_ENEMIES {
-            alive_slots[slot.0] = Some((entity, enemy.attacks[0].clone()));
+            alive_slots[slot.0] = Some(entity)
         }
     }
 
-    let alive: Vec<(Entity, Attack)> = alive_slots.into_iter().flatten().collect();
+    let alive: Vec<Entity> = alive_slots.into_iter().flatten().collect();
 
     if target_died {
-        selected_target.0 = alive.first().map(|(entity,_)| *entity);
+        selected_target.0 = alive.first().copied();
     }
 
     if alive.is_empty() {
@@ -249,7 +280,10 @@ fn execute_turn(
     }
 
 
-    for(i, (_, enemy_attack)) in alive.iter().enumerate() {
+    for(i, enemy_entity) in alive.iter().enumerate() {
+        let Ok((_, mut enemy, _, _)) = enemy_q.get_mut(*enemy_entity) else {continue;};
+        let enemy_attack = enemy.choose_enemy_attack();
+
         player.take_damage(enemy_attack.base_damage);
         spawn_damage_popup(
             commands,
@@ -397,6 +431,16 @@ fn check_battle_victory(
     if enemy_q.is_empty() {return;}
 
     if !enemy_q.iter().any(|e| e.is_alive()) {
+        for enemy in enemy_q.iter() {
+            if enemy.is_boss && !run_state.defeated_bosses.contains(&enemy.name) {
+                run_state.defeated_bosses.push(enemy.name.clone());
+            }
+        }
+
+        if run_state.defeated_bosses.len() >= boss_count() {
+            run_state.defeated_bosses.clear();
+        }
+
         player.heal_percentage(VICTORY_HP_RECOVERY_PCT);
         player.restore_mana_percentage(VICTORY_MP_RECOVERY_PCT);
         run_state.saved_player = Some(player.clone());
@@ -412,5 +456,6 @@ fn reset_run_state( mut run_state: ResMut<RunState>, mut next_phase: ResMut<Next
     run_state.battle_number = 1;
     run_state.saved_player = None;
     run_state.pending_encounter = None;
+    run_state.defeated_bosses.clear();
     next_phase.set(BattlePhase::Active);
 }

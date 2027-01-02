@@ -3,7 +3,7 @@ use bevy::ui::Pressed;
 use bevy::ui_widgets::{observe, Activate, Button, ButtonPlugin};
 use crate::BattlePhase;
 use crate::combat::{BattleEntity, RunState};
-use crate::encounter::{generate_encounter_options, EncounterOption};
+use crate::encounter::{generate_encounter_options, EncounterOption, is_boss_battle};
 
 const BACKDROP: Color = Color::srgba(0.0, 0.0, 0.0, 0.65);
 const PANEL_BORDER: Color = Color::srgb(0.32, 0.36, 0.40);
@@ -53,8 +53,9 @@ fn setup_victory_menu(
     mut menu: ResMut<VictoryMenu>,
 ) {
     let next_battle = run_state.battle_number + 1;
+    let boss_next = is_boss_battle(next_battle);
     menu.selected = 0;
-    menu.options = generate_encounter_options(next_battle);
+    menu.options = generate_encounter_options(next_battle, &run_state.defeated_bosses);
 
     commands.spawn((
         BattleEntity,
@@ -102,12 +103,12 @@ fn setup_victory_menu(
                             ));
 
                             fr.spawn((
-                                Text::new("CHOOSE BATTLE"),
+                                Text::new(if boss_next {"BOSS APPROACHING"} else {"CHOOSE BATTLE"}),
                                 TextFont {
                                     font_size: FontSize::Px(16.0),
                                     ..default()
                                 },
-                                TextColor(Color::srgb(0.75,0.80,0.85)),
+                                TextColor(if boss_next {Color::srgb(0.95, 0.35, 0.35)} else {Color::srgb(0.75,0.80,0.85)}),
                             ));
 
                             fr.spawn(
@@ -145,13 +146,25 @@ fn setup_victory_menu(
                                             cmd.write(NextBattleCommand(id));
                                         })
                                     )).with_children(|card| {
+
+                                        let card_title = option
+                                            .boss_name()
+                                            .map(|name| name.to_uppercase())
+                                            .unwrap_or_else(|| format!("OPTION {}", id + 1));
+
+                                        let title_color = if option.boss_name().is_some() {
+                                            Color::srgb(0.95, 0.35, 0.35)
+                                        } else {
+                                            Color::srgb(1.0, 0.9, 0.35)
+                                        };
+
                                         card.spawn((
-                                            Text::new(format!("OPTION {}", id + 1)),
+                                            Text::new(card_title),
                                             TextFont {
                                                 font_size: FontSize::Px(18.0),
                                                 ..default()
                                             },
-                                            TextColor(Color::srgb(1.0,0.9,0.35)),
+                                            TextColor(title_color),
                                             Pickable::IGNORE,
                                         ));
 

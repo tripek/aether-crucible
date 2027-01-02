@@ -3,6 +3,8 @@ use crate::attack::{Attack, AttackTarget};
 use crate::combatant::Combatant;
 use crate::element::Element;
 
+pub const BOSS_INTERVAL: usize = 5;
+
 #[derive(Clone)]
 pub struct EncounterOption {
     pub enemies: Vec<Combatant>
@@ -17,6 +19,10 @@ impl EncounterOption {
             }
         }
         elements
+    }
+
+    pub fn boss_name(&self) -> Option<&'static str> {
+        self.enemies.iter().find(|e| e.is_boss).map(|e| e.name)
     }
 }
 
@@ -55,6 +61,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 }],
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
+                is_boss: false,
             },
         },
         EnemyTemplate {
@@ -77,6 +84,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 }],
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
+                is_boss: false,
             },
         },
         EnemyTemplate {
@@ -99,6 +107,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 }],
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
+                is_boss: false,
             },
         },
         EnemyTemplate{
@@ -122,6 +131,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                     }],
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
+                is_boss: false,
         }},
         EnemyTemplate{
             tier: 2,
@@ -144,6 +154,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 }],
             flat_damage_bonus: 0,
             element_bonuses: [0.0; Element::COUNT],
+            is_boss: false,
             }
         },
         EnemyTemplate{
@@ -167,6 +178,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 }],
             flat_damage_bonus: 0,
             element_bonuses: [0.0; Element::COUNT],
+            is_boss: false,
             }
         },
         EnemyTemplate{
@@ -190,6 +202,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                     }],
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
+                is_boss: false,
             }
         },
         EnemyTemplate {
@@ -212,6 +225,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 }],
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
+                is_boss: false,
             },
         },
         EnemyTemplate {
@@ -234,8 +248,89 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 }],
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
+                is_boss: false,
             },
         },
+    ]
+}
+
+fn boss_roster() -> Vec<Combatant> {
+    vec![
+        Combatant::boss(
+            "Ignis Warden",
+            220,
+            30,
+            10,
+            Element::Fire,
+            vec![
+                Attack {
+                    name: "Cinder Slam",
+                    element: Element::Fire,
+                    target: AttackTarget::Single,
+                    base_damage: 12,
+                    mp_cost: 0,
+                    mp_gain: 0,
+                },
+                Attack {
+                    name: "Cataclysm Flare",
+                    element: Element::Fire,
+                    target: AttackTarget::Single,
+                    base_damage: 34,
+                    mp_cost: 30,
+                    mp_gain: 0,
+                },
+            ],
+        ),
+        Combatant::boss(
+            "Glacier Sovereign",
+            240,
+            40,
+            10,
+            Element::Ice,
+            vec![
+                Attack {
+                    name: "Permafrost Claw",
+                    element: Element::Ice,
+                    target: AttackTarget::Single,
+                    base_damage: 11,
+                    mp_cost: 0,
+                    mp_gain: 0,
+                },
+                Attack {
+                    name: "Absolute Zero",
+                    element: Element::Ice,
+                    target: AttackTarget::Single,
+                    base_damage: 38,
+                    mp_cost: 40,
+                    mp_gain: 0,
+                },
+            ],
+        ),
+        Combatant::boss(
+            "Storm Colossus",
+            200,
+            20,
+            10,
+            Element::Lightning,
+            vec![
+                Attack {
+                    name: "Arc Strike",
+                    element: Element::Lightning,
+                    target: AttackTarget::Single,
+                    base_damage: 13,
+                    mp_cost: 0,
+                    mp_gain: 0,
+                },
+                Attack {
+                    name: "Thunder Verdict",
+                    element: Element::Lightning,
+                    target: AttackTarget::Single,
+                    base_damage: 28,
+                    mp_cost: 20,
+                    mp_gain: 0,
+                },
+            ],
+        ),
     ]
 }
 
@@ -254,7 +349,11 @@ fn rules_for_battle(battle_number: usize) -> BattleRules {
     }
 }
 
-pub fn generate_encounter(battle_number: usize) -> Vec<Combatant> {
+pub fn generate_encounter(battle_number: usize, defeated_bosses: &[&'static str]) -> Vec<Combatant> {
+    if is_boss_battle(battle_number) {
+        return generate_boss_encounter(battle_number, defeated_bosses);
+    }
+
     let roster = enemy_roster();
     pick_enemies(&roster, battle_number)
 }
@@ -310,7 +409,11 @@ fn pick_enemies(roster: &[EnemyTemplate], battle_number: usize) -> Vec<Combatant
     enemies
 }
 
-pub fn generate_encounter_options(battle_number: usize) -> Vec<EncounterOption> {
+pub fn generate_encounter_options(battle_number: usize, defeated_bosses: &[&'static str]) -> Vec<EncounterOption> {
+    if is_boss_battle(battle_number) {
+        return vec![EncounterOption { enemies: generate_boss_encounter(battle_number, defeated_bosses) }];
+    }
+
     let roster = enemy_roster();
     if roster.is_empty() {
         return Vec::new();
@@ -323,4 +426,34 @@ pub fn generate_encounter_options(battle_number: usize) -> Vec<EncounterOption> 
         options.push(EncounterOption { enemies });
     }
     options
+}
+
+pub fn is_boss_battle(battle_number: usize) -> bool {
+    battle_number > 0 && battle_number % BOSS_INTERVAL == 0
+}
+
+fn generate_boss_encounter(battle_number: usize, defeated_bosses: &[&'static str]) -> Vec<Combatant> {
+    let roster = boss_roster();
+    let mut available: Vec<Combatant> = roster.iter().filter(|b| !defeated_bosses.contains(&b.name)).cloned().collect();
+
+    if available.is_empty() {
+        available = roster;
+    }
+
+    let mut boss = available.swap_remove(rand::random_range(0..available.len()));
+
+    let boss_rank = (battle_number / BOSS_INTERVAL).saturating_sub(1) as i32;
+    if boss_rank > 0 {
+        boss.max_hp += boss_rank * 90;
+        boss.hp = boss.max_hp;
+        for atk in &mut boss.attacks {
+            atk.base_damage += boss_rank * 5;
+        }
+    }
+
+    vec![boss]
+}
+
+pub fn boss_count() -> usize {
+    boss_roster().len()
 }

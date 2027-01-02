@@ -6,6 +6,7 @@ use crate::BattlePhase;
 use crate::combat::{BattleEntity, RunState};
 use crate::combatant::Combatant;
 use crate::element::Element;
+use crate::encounter::is_boss_battle;
 
 const BACKDROP: Color = Color::srgba(0.0, 0.0, 0.0, 0.65);
 const PANEL_BORDER: Color = Color::srgb(0.32, 0.36, 0.40);
@@ -529,6 +530,10 @@ fn generate_reward_options(player: Option<&Combatant>, count: usize, battle_numb
 }
 
 fn reward_tier_range(battle_number: usize) -> (usize, usize) {
+    if is_boss_battle(battle_number) {
+        return (3, 3);
+    }
+
     match battle_number {
         1..=2 => (1, 1),
         3..=4 => (1, 2),

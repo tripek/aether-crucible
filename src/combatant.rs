@@ -18,7 +18,8 @@ pub struct Combatant {
     pub element: Element,
     pub attacks: Vec<Attack>,
     pub flat_damage_bonus: i32,
-    pub element_bonuses: [f32; Element::COUNT]
+    pub element_bonuses: [f32; Element::COUNT],
+    pub is_boss: bool,
 }
 
 impl Combatant {
@@ -42,6 +43,7 @@ impl Combatant {
             attacks,
             flat_damage_bonus: 0,
             element_bonuses: [0.0; Element::COUNT],
+            is_boss: false,
         }
     }
 
@@ -53,6 +55,20 @@ impl Combatant {
     ) -> Self {
         Self::new(name, max_hp, 0, 20, 2, element, attacks)
     }
+
+    pub fn boss(
+        name: &'static str,
+        max_hp: i32,
+        max_mana: i32,
+        mana_regen: i32,
+        element: Element,
+        attacks: Vec<Attack>,
+    ) -> Self {
+        let mut c = Self::new(name, max_hp, 0, max_mana, mana_regen, element, attacks);
+        c.is_boss = true;
+        c
+    }
+
     pub fn is_alive(&self) -> bool {
         self.hp > 0
     }
@@ -117,5 +133,23 @@ impl Combatant {
 
     pub fn add_flat_damage_bonus(&mut self, amount: i32) {
         self.flat_damage_bonus += amount;
+    }
+
+    pub fn choose_enemy_attack(&mut self) -> Attack {
+        if let Some(special) = self
+            .attacks
+            .iter()
+            .skip(1)
+            .find(|attack| attack.mp_cost > 0 && self.mana >= attack.mp_cost)
+            .cloned()
+        {
+            self.spend_mana(special.mp_cost);
+            return special;
+        }
+
+        let basic = self.attacks[0].clone();
+        self.gain_mana(basic.mp_gain);
+        self.regen_mana();
+        basic
     }
 }
