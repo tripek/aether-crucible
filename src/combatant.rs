@@ -174,7 +174,6 @@ impl Combatant {
 
         self.potions -= 1;
         let before = self.hp;
-        let amount = ((self.max_hp as f32 * heal_pct).round() as i32).max(1);
         self.heal_percentage(heal_pct);
         Some(self.hp - before)
     }
