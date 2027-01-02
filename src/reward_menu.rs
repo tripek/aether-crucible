@@ -107,10 +107,26 @@ impl Reward {
         }
     }
 }
+
+#[derive(Clone)]
+struct RewardTemplate {
+    tier: usize,
+    reward:Reward,
+}
+
+impl RewardTemplate {
+    fn tier_color(&self) -> Color {
+        match self.tier {
+            1 => Color::srgb(0.65, 0.70, 0.75),
+            2 => Color::srgb(0.35, 0.78, 1.0),
+            _ => Color::srgb(1.0, 0.80, 0.25),
+        }
+    }}
+
 #[derive(Resource, Default)]
 struct RewardMenu {
     selected: usize,
-    options: Vec<Reward>,
+    options: Vec<RewardTemplate>,
 }
 #[derive(Message, Clone, Copy)]
 enum SelectRewardCommand {
@@ -129,9 +145,8 @@ fn setup_reward_menu(
     run_state: Res<RunState>,
     mut menu: ResMut<RewardMenu>,
 ) {
-    let next_battle = run_state.battle_number + 1;
     menu.selected = 0;
-    menu.options = generate_reward_options(run_state.saved_player.as_ref(), REWARD_CHOICES);
+    menu.options = generate_reward_options(run_state.saved_player.as_ref(), REWARD_CHOICES, run_state.battle_number);
     let skip_index = menu.options.len();
 
     commands.spawn((
@@ -197,7 +212,9 @@ fn setup_reward_menu(
                         ..default()
                     }
                 ).with_children(|row| {
-                    for (id, reward) in menu.options.iter().enumerate() {
+                    for (id, entry) in menu.options.iter().enumerate() {
+                        let reward = &entry.reward;
+                        let tier_color = entry.tier_color();
                         let (badge_label, badge_color) = reward.badge();
 
                         row.spawn((
@@ -229,7 +246,7 @@ fn setup_reward_menu(
                                     font_size: FontSize::Px(18.0),
                                     ..default()
                                 },
-                                TextColor(Color::srgb(1.0,0.9,0.35)),
+                                TextColor(tier_color),
                                 Pickable::IGNORE,
                             ));
 
@@ -299,7 +316,7 @@ fn setup_reward_menu(
                         menu.selected = skip_index;
                         cmd.write(SelectRewardCommand::Skip);
                     }),
-                )).with_children((|btn| {
+                )).with_children(|btn| {
                     btn.spawn((
                         Text::new("SKIP"),
                         TextFont {
@@ -309,7 +326,7 @@ fn setup_reward_menu(
                         TextColor(Color::srgb(0.75, 0.80, 0.85)),
                         Pickable::IGNORE,
                     ));
-                }));
+                });
             });
         });
     });
@@ -374,7 +391,7 @@ fn handle_select_reward_command(
         SelectRewardCommand::Pick(id) => {
             let Some(reward) = menu.options.get(id) else { return; };
             if let Some(player) = run_state.saved_player.as_mut() {
-                reward.apply(player);
+                reward.reward.apply(player);
             }
         }
         SelectRewardCommand::Skip => {}
@@ -382,65 +399,124 @@ fn handle_select_reward_command(
     next_phase.set(BattlePhase::Victory);
 }
 
-fn reward_pool(player: Option<&Combatant>) -> Vec<Reward> {
-    let mut pool = vec![
-        Reward::MaxHp(20),
-        Reward::MaxMana(15),
-        Reward::ManaRegen(2),
-        Reward::AttackPower(3),
-        Reward::FullHeal,
-    ];
-
-    let unlockable_spells = vec![
-        Attack {
-            name: "Inferno",
-            element: Element::Fire,
-            base_damage: 32,
-            mp_cost: 20,
-            mp_gain: 0,
+fn reward_roster() -> Vec<RewardTemplate> {
+    vec![
+        RewardTemplate { tier: 1, reward: Reward::MaxHp(15) },
+        RewardTemplate { tier: 1, reward: Reward::MaxMana(10) },
+        RewardTemplate { tier: 1, reward: Reward::ManaRegen(1) },
+        RewardTemplate { tier: 1, reward: Reward::AttackPower(2) },
+        RewardTemplate {
+            tier: 1,
+            reward: Reward::LearnSpell(Attack {
+                name: "Frost Shard",
+                element: Element::Ice,
+                base_damage: 20,
+                mp_cost: 12,
+                mp_gain: 0,
+            }),
         },
-        Attack {
-            name: "Blizzard",
-            element: Element::Ice,
-            base_damage: 30,
-            mp_cost: 18,
-            mp_gain: 0,
+        RewardTemplate {
+            tier: 1,
+            reward: Reward::LearnSpell(Attack {
+                name: "Spark Bolt",
+                element: Element::Lightning,
+                base_damage: 20,
+                mp_cost: 12,
+                mp_gain: 0,
+            }),
         },
-        Attack {
-            name: "Chain Bolt",
-            element: Element::Lightning,
-            base_damage: 28,
-            mp_cost: 16,
-            mp_gain: 0,
+        RewardTemplate { tier: 2, reward: Reward::MaxHp(25) },
+        RewardTemplate { tier: 2, reward: Reward::MaxMana(20) },
+        RewardTemplate { tier: 2, reward: Reward::ManaRegen(2) },
+        RewardTemplate { tier: 2, reward: Reward::AttackPower(4) },
+        RewardTemplate { tier: 2, reward: Reward::FullHeal },
+        RewardTemplate {
+            tier: 2,
+            reward: Reward::LearnSpell(Attack {
+                name: "Chain Bolt",
+                element: Element::Lightning,
+                base_damage: 28,
+                mp_cost: 16,
+                mp_gain: 0,
+            }),
         },
-        Attack {
-            name: "Tidal Surge",
-            element: Element::Water,
-            base_damage: 30,
-            mp_cost: 18,
-            mp_gain: 0,
+        RewardTemplate {
+            tier: 2,
+            reward: Reward::LearnSpell(Attack {
+                name: "Tidal Surge",
+                element: Element::Water,
+                base_damage: 30,
+                mp_cost: 18,
+                mp_gain: 0,
+            }),
         },
-    ];
-
-    for spell in unlockable_spells.iter() {
-        let already_know = player.is_some_and(|p| p.attacks.iter().any(|a| a.name == spell.name));
-        if !already_know {
-            pool.push(Reward::LearnSpell(spell.clone()));
-        }
-    }
-
-    pool
+        RewardTemplate { tier: 3, reward: Reward::MaxHp(40) },
+        RewardTemplate { tier: 3, reward: Reward::MaxMana(30) },
+        RewardTemplate { tier: 3, reward: Reward::ManaRegen(4) },
+        RewardTemplate { tier: 3, reward: Reward::AttackPower(7) },
+        RewardTemplate { tier: 3, reward: Reward::FullHeal },
+        RewardTemplate {
+            tier: 3,
+            reward: Reward::LearnSpell(Attack {
+                name: "Inferno",
+                element: Element::Fire,
+                base_damage: 42,
+                mp_cost: 24,
+                mp_gain: 0,
+            }),
+        },
+        RewardTemplate {
+            tier: 3,
+            reward: Reward::LearnSpell(Attack {
+                name: "Blizzard",
+                element: Element::Ice,
+                base_damage: 40,
+                mp_cost: 22,
+                mp_gain: 0,
+            }),
+        },
+    ]
 }
 
-fn generate_reward_options(player: Option<&Combatant>, count: usize) -> Vec<Reward> {
-    let mut pool = reward_pool(player);
-    let pick_count = count.min(pool.len());
-    let mut chosen = Vec::with_capacity(pick_count);
+fn generate_reward_options(player: Option<&Combatant>, count: usize, battle_number: usize) -> Vec<RewardTemplate> {
+    let roster = reward_roster();
+    let (min_tier, max_tier) = reward_tier_range(battle_number);
 
-    for _ in 0..pick_count {
-        let id = rand::random_range(0..pool.len());
-        chosen.push(pool.swap_remove(id));
+    let mut pool: Vec<RewardTemplate> = roster
+        .iter()
+        .filter(|e| e.tier >= min_tier && e.tier <= max_tier && is_available(e, player))
+        .cloned()
+        .collect();
+
+    if pool.len() < count {
+        pool = roster.into_iter().filter(|e| is_available(e, player)).collect();
     }
 
-    chosen
+    let option_count = count.min(pool.len());
+    let mut options = Vec::with_capacity(option_count);
+    for _ in 0..option_count {
+        let id = rand::random_range(0..pool.len());
+        options.push(pool.swap_remove(id));
+    }
+
+    options
+}
+
+fn reward_tier_range(battle_number: usize) -> (usize, usize) {
+    match battle_number {
+        1..=2 => (1, 1),
+        3..=4 => (1, 2),
+        5..=6 => (2, 2),
+        7..=8 => (2, 3),
+        _ => (3,3)
+    }
+}
+
+fn is_available(template: &RewardTemplate, player: Option<&Combatant>) -> bool {
+    match &template.reward {
+        Reward::LearnSpell(spell) => {
+            !player.is_some_and(|p| p.attacks.iter().any(|a| a.name == spell.name))
+        }
+        _ => true
+    }
 }
