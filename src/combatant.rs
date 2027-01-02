@@ -22,6 +22,37 @@ pub struct Combatant {
 }
 
 impl Combatant {
+    pub fn new(
+        name: &'static str,
+        max_hp: i32,
+        mana: i32,
+        max_mana: i32,
+        mana_regen: i32,
+        element: Element,
+        attacks: Vec<Attack>,
+    ) -> Self {
+        Self {
+            name,
+            hp: max_hp,
+            max_hp,
+            mana: mana.clamp(0, max_mana),
+            max_mana,
+            mana_regen,
+            element,
+            attacks,
+            flat_damage_bonus: 0,
+            element_bonuses: [0.0; Element::COUNT],
+        }
+    }
+
+    pub fn enemy(
+        name: &'static str,
+        max_hp: i32,
+        element: Element,
+        attacks: Vec<Attack>,
+    ) -> Self {
+        Self::new(name, max_hp, 0, 20, 2, element, attacks)
+    }
     pub fn is_alive(&self) -> bool {
         self.hp > 0
     }

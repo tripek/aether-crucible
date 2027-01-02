@@ -73,17 +73,15 @@ fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarg
 
     // spawn player with hp and mp bars
     let player_x = -300.0;
-    let player_combatant = run_state.saved_player.take().unwrap_or_else(|| Combatant {
-        name: "Player",
-        hp: 100,
-        max_hp: 100,
-        mana: 20,
-        max_mana: 60,
-        mana_regen: 5,
-        element: Element::Physical,
-        attacks: starter_attacks(),
-        flat_damage_bonus: 0,
-        element_bonuses: [0.0; Element::COUNT],
+    let player_combatant = run_state.saved_player.take().unwrap_or_else(|| {
+        Combatant::new(
+            "Player",
+            100,
+            20,
+            60,
+            5,
+            Element::Physical,
+            starter_attacks())
     });
 
     let player_id = commands.spawn((
