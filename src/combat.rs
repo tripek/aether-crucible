@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use crate::attack::{starter_attacks, Attack};
+use crate::attack::{starter_attacks, Attack, AttackTarget};
 use crate::combatant::{Combatant, Enemy, Player};
 use crate::damage_popup::{spawn_damage_popup, update_damage_popups};
 use crate::element::Element;
@@ -9,7 +9,7 @@ use crate::defeat_menu::DefeatMenuPlugin;
 use crate::encounter::generate_encounter;
 use crate::reward_menu::RewardMenuPlugin;
 use crate::stat_bar::{spawn_bar, BarType, update_bars};
-use crate::spell_menu::{setup_spell_menu, SpellMenuPlugin, PlayerTurnCommand};
+use crate::spell_menu::{setup_spell_menu, SpellMenuPlugin, PlayerTurnCommand, SpellMenu};
 use crate::victory_menu::VictoryMenuPlugin;
 
 pub struct CombatPlugin;
@@ -26,7 +26,7 @@ pub struct RunState {
 #[derive(Component, Clone, Copy)]
 struct EnemySlot(usize);
 #[derive(Component)]
-struct TargetIndicator;
+struct TargetIndicator(Entity);
 const BASE_WIDTH: f32 = 1280.0;
 const BASE_HEIGHT: f32 = 720.0;
 const MAX_ENEMIES: usize = 3;
@@ -99,14 +99,6 @@ fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarg
     spawn_bar(&mut commands, player_id, BarType::Hp, player_x, 70.0, 110.0, 20.0, Color::srgb(0.2,0.9,0.3), Color::BLACK);
     spawn_bar(&mut commands, player_id, BarType::Mp, player_x, 50.0, 110.0, 16.0, Color::srgb(0.2,0.6,1.0), Color::BLACK);
 
-    commands.spawn((
-        BattleEntity,
-        TargetIndicator,
-        Sprite::from_color(Color::srgb(1.0,0.9,0.35), vec2(94.0, 94.0)),
-        Transform::from_xyz(0.0, 0.0, -1.0),
-        Visibility::Hidden
-    ));
-
     let encounter = run_state.pending_encounter.take().unwrap_or_else(|| generate_encounter(run_state.battle_number));
 
     selected_target.0 = None;
@@ -126,6 +118,14 @@ fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarg
             Transform::from_xyz(pos.x, pos.y, 0.0),
             Pickable::default()
         )).observe(on_enemy_clicked).id();
+
+        commands.spawn((
+            BattleEntity,
+            TargetIndicator(enemy_id),
+            Sprite::from_color(Color::srgb(1.0,0.9,0.35), vec2(94.0, 94.0)),
+            Transform::from_xyz(pos.x, pos.y, -1.0),
+            Visibility::Hidden
+        ));
 
         spawn_bar(
             &mut commands,
@@ -184,21 +184,50 @@ fn execute_turn(
 ){
     player.gain_mana(attack.mp_gain);
 
-    let target_died = {
-        let Ok((_, mut enemy, enemy_tf, _)) = enemy_q.get_mut(target_entity) else {return;};
-        let enemy_pos = enemy_tf.translation.truncate();
-        let mlt = attack.element.multiplier(enemy.element);
-        let dmg = player.calculate_damage(&attack, enemy.element);
-        enemy.take_damage(dmg);
+    let target_died = match attack.target {
+        AttackTarget::Single => {
+            let Ok((_, mut enemy, enemy_tf, _)) = enemy_q.get_mut(target_entity) else {return;};
+            let enemy_pos = enemy_tf.translation.truncate();
+            let mlt = attack.element.multiplier(enemy.element);
+            let dmg = player.calculate_damage(&attack, enemy.element);
+            enemy.take_damage(dmg);
 
-        spawn_damage_popup(
-            commands,
-            enemy_pos + vec2(0.0, 95.0),
-            dmg,
-            mlt,
-            attack.element.color()
-        );
-        !enemy.is_alive()
+            spawn_damage_popup(
+                commands,
+                enemy_pos + vec2(0.0, 95.0),
+                dmg,
+                mlt,
+                attack.element.color()
+            );
+            !enemy.is_alive()
+        }
+        AttackTarget::AllEnemies => {
+            let mut selected_died = false;
+            for (entity, mut enemy, enemy_tf, _) in enemy_q.iter_mut() {
+                if !enemy.is_alive() {
+                    continue;
+                }
+
+                let enemy_pos = enemy_tf.translation.truncate();
+                let mlt = attack.element.multiplier(enemy.element);
+                let dmg = player.calculate_damage(&attack, enemy.element);
+                enemy.take_damage(dmg);
+
+                spawn_damage_popup(
+                    commands,
+                    enemy_pos + vec2(0.0, 95.0),
+                    dmg,
+                    mlt,
+                    attack.element.color(),
+                );
+
+                if entity == target_entity && !enemy.is_alive() {
+                    selected_died = true;
+                }
+            }
+
+            selected_died
+        }
     };
 
     let mut alive_slots: [Option<(Entity, Attack)>; MAX_ENEMIES] = Default::default();
@@ -315,22 +344,35 @@ fn cycle_target(
 
 fn update_target_indicator(
     target: Res<SelectedTarget>,
-    enemy_q: Query<(&Combatant, &Transform), (With<Enemy>, Without<TargetIndicator>)>,
-    mut indicator_q: Query<(&mut Transform, &mut Visibility), With<TargetIndicator>>,
+    menu: Res<SpellMenu>,
+    player_q: Query<&Combatant, (With<Player>, Without<Enemy>)>,
+    enemy_q: Query<&Combatant, (With<Enemy>, Without<Player>)>,
+    mut indicator_q: Query<(&TargetIndicator, &mut Visibility, &mut Sprite)>,
 ) {
-    let Ok((mut tf, mut vis)) = indicator_q.single_mut() else {return;};
+    let Ok(player) = player_q.single() else {return;};
+    let selected_attack = player.attacks.get(menu.selected);
+    let is_aoe = selected_attack.is_some_and(|attack| attack.target == AttackTarget::AllEnemies);
 
-    if let Some(target_entity) = target.0 {
-        if let Ok((enemy, enemy_tf)) = enemy_q.get(target_entity) {
-            if enemy.is_alive() {
-                tf.translation = Vec3::new(enemy_tf.translation.x, enemy_tf.translation.y, -1.0);
-                *vis = Visibility::Visible;
-                return;
-            }
+    let can_afford = selected_attack.is_some_and(|attack| player.mana >= attack.mp_cost);
+    let base_color = selected_attack.map(|attack| attack.element.color()).unwrap_or(Color::srgb(1.0, 0.9, 0.35));
+
+    let indicator_color = if can_afford {
+        base_color
+    } else {
+        base_color.with_alpha(0.25)
+    };
+
+    for (indicator, mut visible, mut sprite) in indicator_q.iter_mut() {
+        let enemy_alive = enemy_q.get(indicator.0).is_ok_and(|e| e.is_alive());
+        let should_show = enemy_alive && (is_aoe || target.0 == Some(indicator.0));
+
+        if should_show {
+            sprite.color = indicator_color;
+            *visible = Visibility::Visible
+        } else {
+            *visible = Visibility::Hidden
         }
     }
-
-    *vis = Visibility::Hidden;
 }
 
 fn update_enemy_visuals(mut enemy_q: Query<(&Combatant, &mut Sprite), With<Enemy>>) {

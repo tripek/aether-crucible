@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use bevy::ui::Pressed;
 use bevy::ui_widgets::{observe, Activate, Button, ButtonPlugin};
-use crate::attack::Attack;
+use crate::attack::{Attack, AttackTarget};
 use crate::BattlePhase;
 use crate::combat::{BattleEntity, RunState};
 use crate::combatant::Combatant;
@@ -420,6 +420,7 @@ fn reward_roster() -> Vec<RewardTemplate> {
             reward: Reward::LearnSpell(Attack {
                 name: "Frost Shard",
                 element: Element::Ice,
+                target: AttackTarget::Single,
                 base_damage: 20,
                 mp_cost: 12,
                 mp_gain: 0,
@@ -430,6 +431,7 @@ fn reward_roster() -> Vec<RewardTemplate> {
             reward: Reward::LearnSpell(Attack {
                 name: "Spark Bolt",
                 element: Element::Lightning,
+                target: AttackTarget::Single,
                 base_damage: 20,
                 mp_cost: 12,
                 mp_gain: 0,
@@ -450,6 +452,7 @@ fn reward_roster() -> Vec<RewardTemplate> {
             reward: Reward::LearnSpell(Attack {
                 name: "Chain Bolt",
                 element: Element::Lightning,
+                target: AttackTarget::Single,
                 base_damage: 28,
                 mp_cost: 16,
                 mp_gain: 0,
@@ -460,6 +463,7 @@ fn reward_roster() -> Vec<RewardTemplate> {
             reward: Reward::LearnSpell(Attack {
                 name: "Tidal Surge",
                 element: Element::Water,
+                target: AttackTarget::Single,
                 base_damage: 30,
                 mp_cost: 18,
                 mp_gain: 0,
@@ -480,6 +484,7 @@ fn reward_roster() -> Vec<RewardTemplate> {
             reward: Reward::LearnSpell(Attack {
                 name: "Inferno",
                 element: Element::Fire,
+                target: AttackTarget::Single,
                 base_damage: 42,
                 mp_cost: 24,
                 mp_gain: 0,
@@ -490,6 +495,7 @@ fn reward_roster() -> Vec<RewardTemplate> {
             reward: Reward::LearnSpell(Attack {
                 name: "Blizzard",
                 element: Element::Ice,
+                target: AttackTarget::Single,
                 base_damage: 40,
                 mp_cost: 22,
                 mp_gain: 0,

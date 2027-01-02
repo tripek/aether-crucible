@@ -2,6 +2,7 @@ use bevy::input::mouse::MouseScrollUnit;
 use bevy::prelude::*;
 use bevy::ui::Pressed;
 use bevy::ui_widgets::{ButtonPlugin, Button, observe, Activate};
+use crate::attack::AttackTarget;
 use crate::combatant::{Combatant, Enemy, Player};
 use crate::combat::{BattleEntity, SelectedTarget};
 use crate::BattlePhase;
@@ -437,16 +438,24 @@ fn update_inspector_ui (
         format!(" {}", parts.join(" "))
     };
 
+    let target_tag = match attack.target {
+        AttackTarget::Single => "",
+        AttackTarget::AllEnemies => " [ALL]",
+    };
+
     if menu.selected == 0 {
         title.0 = format!("{} [{}]", attack.name.to_uppercase(), attack.element.tag());
         stats.0 = format!("{:.1}x {}", multiplier, matchup);
         stats_color.0 = Color::srgb(0.35, 0.85, 1.0);
         desc.0 = format!("BASIC ATTACK  // DAMAGE: {}{}", effective_dmg, bonus_text);
     } else {
-        title.0 = format!("{} [{}]  // COST: {} MP", attack.name.to_uppercase(), attack.element.tag(), attack.mp_cost);
+        title.0 = format!("{} [{}]{}  // COST: {} MP", attack.name.to_uppercase(), attack.element.tag(), target_tag, attack.mp_cost);
         if player.mana < attack.mp_cost {
             stats.0 = format!("INSUFFICIENT MP ({}/{})", player.mana, attack.mp_cost);
             stats_color.0 = Color::srgb(0.95, 0.35, 0.35);
+        } else  if attack.target == AttackTarget::AllEnemies{
+            stats.0 = "TARGETS ALL ENEMIES".to_string();
+            stats_color.0 = Color::srgb(0.35, 0.85, 1.0);
         } else {
             stats.0 = format!("{:.1}x {}", multiplier, matchup);
             stats_color.0 = if multiplier >1.0 {

@@ -1,5 +1,5 @@
 use rand::seq::IndexedRandom;
-use crate::attack::Attack;
+use crate::attack::{Attack, AttackTarget};
 use crate::combatant::Combatant;
 use crate::element::Element;
 
@@ -48,6 +48,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 attacks: vec![Attack {
                     name: "Chill Bump",
                     element: Element::Ice,
+                    target: AttackTarget::Single,
                     base_damage: 6,
                     mp_cost: 0,
                     mp_gain: 0,
@@ -69,6 +70,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 attacks: vec![Attack {
                     name: "Spark Scratch",
                     element: Element::Fire,
+                    target: AttackTarget::Single,
                     base_damage: 8,
                     mp_cost: 0,
                     mp_gain: 0,
@@ -90,6 +92,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 attacks: vec![Attack {
                     name: "Static Zap",
                     element: Element::Lightning,
+                    target: AttackTarget::Single,
                     base_damage: 7,
                     mp_cost: 0,
                     mp_gain: 0,
@@ -112,6 +115,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                     Attack {
                         name: "Slam",
                         element: Element::Ice,
+                        target: AttackTarget::Single,
                         base_damage: 10,
                         mp_cost: 0,
                         mp_gain: 0,
@@ -133,6 +137,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 Attack {
                     name: "Slam",
                     element: Element::Fire,
+                    target: AttackTarget::Single,
                     base_damage: 10,
                     mp_cost: 0,
                     mp_gain: 0,
@@ -155,6 +160,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 Attack {
                     name: "Slam",
                     element: Element::Water,
+                    target: AttackTarget::Single,
                     base_damage: 10,
                     mp_cost: 0,
                     mp_gain: 0,
@@ -177,6 +183,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                     Attack {
                         name: "Slam",
                         element: Element::Lightning,
+                        target: AttackTarget::Single,
                         base_damage: 10,
                         mp_cost: 0,
                         mp_gain: 0,
@@ -198,6 +205,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 attacks: vec![Attack {
                     name: "Thunder Cleave",
                     element: Element::Lightning,
+                    target: AttackTarget::Single,
                     base_damage: 16,
                     mp_cost: 0,
                     mp_gain: 0,
@@ -219,6 +227,7 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 attacks: vec![Attack {
                     name: "Maelstrom",
                     element: Element::Water,
+                    target: AttackTarget::Single,
                     base_damage: 15,
                     mp_cost: 0,
                     mp_gain: 0,
