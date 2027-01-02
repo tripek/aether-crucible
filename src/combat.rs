@@ -4,6 +4,7 @@ use crate::combatant::{Combatant, Enemy, Player};
 use crate::damage_popup::{spawn_damage_popup, update_damage_popups};
 use crate::element::Element;
 use crate::{BattlePhase, GameState};
+use crate::battle_hud::{spawn_battle_hud, update_battle_hud};
 use crate::defeat_menu::DefeatMenuPlugin;
 use crate::encounter::generate_encounter;
 use crate::reward_menu::RewardMenuPlugin;
@@ -62,6 +63,7 @@ impl Plugin for CombatPlugin {
                     update_target_indicator,
                     update_enemy_visuals,
                     update_bars,
+                    update_battle_hud,
                     update_damage_popups
                 ).chain().run_if(in_state(BattlePhase::Active))
             )
@@ -83,6 +85,8 @@ fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarg
             Element::Physical,
             starter_attacks())
     });
+
+    spawn_battle_hud(&mut commands, run_state.battle_number, &player_combatant);
 
     let player_id = commands.spawn((
         BattleEntity,

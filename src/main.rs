@@ -11,6 +11,7 @@ mod encounter;
 mod victory_menu;
 mod defeat_menu;
 mod reward_menu;
+mod battle_hud;
 
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
