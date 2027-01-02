@@ -6,8 +6,9 @@ use crate::element::Element;
 use crate::{BattlePhase, GameState};
 use crate::battle_hud::{spawn_battle_hud, update_battle_hud, UsePotionCommand};
 use crate::defeat_menu::DefeatMenuPlugin;
-use crate::encounter::{boss_count, generate_encounter};
+use crate::encounter::{boss_count, generate_encounter, is_final_boss};
 use crate::reward_menu::RewardMenuPlugin;
+use crate::run_victory_menu::RunVictoryMenuPlugin;
 use crate::stat_bar::{spawn_bar, BarType, update_bars};
 use crate::spell_menu::{setup_spell_menu, SpellMenuPlugin, PlayerTurnCommand, SpellMenu};
 use crate::victory_menu::VictoryMenuPlugin;
@@ -23,6 +24,7 @@ pub struct RunState {
     pub saved_player: Option<Combatant>,
     pub pending_encounter: Option<Vec<Combatant>>,
     pub defeated_bosses: Vec<&'static str>,
+    pub endless_mode: bool,
 }
 #[derive(Component, Clone, Copy)]
 struct EnemySlot(usize);
@@ -48,6 +50,9 @@ impl Plugin for CombatPlugin {
         }
         if !app.is_plugin_added::<RewardMenuPlugin>() {
             app.add_plugins(RewardMenuPlugin);
+        }
+        if !app.is_plugin_added::<RunVictoryMenuPlugin>() {
+            app.add_plugins(RunVictoryMenuPlugin);
         }
 
         app
@@ -104,7 +109,7 @@ fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarg
     spawn_bar(&mut commands, player_id, BarType::Hp, player_x, 70.0, 110.0, 20.0, Color::srgb(0.2,0.9,0.3), Color::BLACK);
     spawn_bar(&mut commands, player_id, BarType::Mp, player_x, 50.0, 110.0, 16.0, Color::srgb(0.2,0.6,1.0), Color::BLACK);
 
-    let encounter = run_state.pending_encounter.take().unwrap_or_else(|| generate_encounter(run_state.battle_number, &run_state.defeated_bosses));
+    let encounter = run_state.pending_encounter.take().unwrap_or_else(|| generate_encounter(run_state.battle_number, &run_state.defeated_bosses, run_state.endless_mode));
 
     selected_target.0 = None;
     let count = encounter.len().min(MAX_ENEMIES);
@@ -435,20 +440,32 @@ fn check_battle_victory(
     if enemy_q.is_empty() {return;}
 
     if !enemy_q.iter().any(|e| e.is_alive()) {
-        for enemy in enemy_q.iter() {
-            if enemy.is_boss && !run_state.defeated_bosses.contains(&enemy.name) {
-                run_state.defeated_bosses.push(enemy.name.clone());
-            }
-        }
+        let mut beat_final_boss= false;
 
-        if run_state.defeated_bosses.len() >= boss_count() {
-            run_state.defeated_bosses.clear();
+        for enemy in enemy_q.iter() {
+            if enemy.is_boss{
+                player.add_potions(1);
+                if !run_state.defeated_bosses.contains(&enemy.name) {
+                    run_state.defeated_bosses.push(enemy.name.clone());
+                }
+                if is_final_boss(enemy.name) {
+                    beat_final_boss = true;
+                }
+            }
         }
 
         player.heal_percentage(VICTORY_HP_RECOVERY_PCT);
         player.restore_mana_percentage(VICTORY_MP_RECOVERY_PCT);
         run_state.saved_player = Some(player.clone());
-        next_phase.set(BattlePhase::Reward);
+
+        if beat_final_boss && !run_state.endless_mode {
+            next_phase.set(BattlePhase::RunVictory);
+        } else {
+            if run_state.defeated_bosses.len() >= boss_count() {
+                run_state.defeated_bosses.clear();
+            }
+            next_phase.set(BattlePhase::Reward);
+        }
     }
 }
 
@@ -461,6 +478,7 @@ fn reset_run_state( mut run_state: ResMut<RunState>, mut next_phase: ResMut<Next
     run_state.saved_player = None;
     run_state.pending_encounter = None;
     run_state.defeated_bosses.clear();
+    run_state.endless_mode = false;
     next_phase.set(BattlePhase::Active);
 }
 

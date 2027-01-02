@@ -3,7 +3,7 @@ use bevy::ui::Pressed;
 use bevy::ui_widgets::{observe, Activate, Button, ButtonPlugin};
 use crate::BattlePhase;
 use crate::combat::{BattleEntity, RunState};
-use crate::encounter::{generate_encounter_options, EncounterOption, is_boss_battle};
+use crate::encounter::{generate_encounter_options, EncounterOption, is_boss_battle, is_final_boss_upcoming};
 
 const BACKDROP: Color = Color::srgba(0.0, 0.0, 0.0, 0.65);
 const PANEL_BORDER: Color = Color::srgb(0.32, 0.36, 0.40);
@@ -54,8 +54,9 @@ fn setup_victory_menu(
 ) {
     let next_battle = run_state.battle_number + 1;
     let boss_next = is_boss_battle(next_battle);
+    let final_boss_next = is_final_boss_upcoming(next_battle, &run_state.defeated_bosses, run_state.endless_mode);
     menu.selected = 0;
-    menu.options = generate_encounter_options(next_battle, &run_state.defeated_bosses);
+    menu.options = generate_encounter_options(next_battle, &run_state.defeated_bosses, run_state.endless_mode);
 
     commands.spawn((
         BattleEntity,
@@ -101,9 +102,15 @@ fn setup_victory_menu(
                                 },
                                 TextColor(Color::srgb(0.35,1.0,0.55)),
                             ));
-
+                                let subtitle = if final_boss_next {
+                                    "FINAL BOSS APPROACHING"
+                                } else if boss_next {
+                                    "BOSS APPROACHING"
+                                } else {
+                                    "CHOOSE BATTLE"
+                                };
                             fr.spawn((
-                                Text::new(if boss_next {"BOSS APPROACHING"} else {"CHOOSE BATTLE"}),
+                                Text::new(subtitle),
                                 TextFont {
                                     font_size: FontSize::Px(16.0),
                                     ..default()

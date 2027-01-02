@@ -4,6 +4,7 @@ use crate::combatant::Combatant;
 use crate::element::Element;
 
 pub const BOSS_INTERVAL: usize = 5;
+pub const FINAL_BOSS_NAME: &str = "Astral Tyrant";
 
 #[derive(Clone)]
 pub struct EncounterOption {
@@ -349,6 +350,31 @@ fn boss_roster() -> Vec<Combatant> {
                 },
             ],
         ),
+        Combatant::boss(
+            "Abyssal Leviathan",
+            230,
+            30,
+            10,
+            Element::Water,
+            vec![
+                Attack {
+                    name: "Crushing Tide",
+                    element: Element::Water,
+                    target: AttackTarget::Single,
+                    base_damage: 12,
+                    mp_cost: 0,
+                    mp_gain: 0,
+                },
+                Attack {
+                    name: "Maelstrom",
+                    element: Element::Water,
+                    target: AttackTarget::Single,
+                    base_damage: 35,
+                    mp_cost: 30,
+                    mp_gain: 0,
+                },
+            ],
+        ),
     ]
 }
 
@@ -367,11 +393,10 @@ fn rules_for_battle(battle_number: usize) -> BattleRules {
     }
 }
 
-pub fn generate_encounter(battle_number: usize, defeated_bosses: &[&'static str]) -> Vec<Combatant> {
+pub fn generate_encounter(battle_number: usize, defeated_bosses: &[&'static str], endless_mode: bool) -> Vec<Combatant> {
     if is_boss_battle(battle_number) {
-        return generate_boss_encounter(battle_number, defeated_bosses);
+        return generate_boss_encounter(battle_number, defeated_bosses, endless_mode);
     }
-
     let roster = enemy_roster();
     pick_enemies(&roster, battle_number)
 }
@@ -427,9 +452,9 @@ fn pick_enemies(roster: &[EnemyTemplate], battle_number: usize) -> Vec<Combatant
     enemies
 }
 
-pub fn generate_encounter_options(battle_number: usize, defeated_bosses: &[&'static str]) -> Vec<EncounterOption> {
+pub fn generate_encounter_options(battle_number: usize, defeated_bosses: &[&'static str], endless_mode: bool) -> Vec<EncounterOption> {
     if is_boss_battle(battle_number) {
-        return vec![EncounterOption { enemies: generate_boss_encounter(battle_number, defeated_bosses) }];
+        return vec![EncounterOption { enemies: generate_boss_encounter(battle_number, defeated_bosses, endless_mode) } ];
     }
 
     let roster = enemy_roster();
@@ -450,28 +475,85 @@ pub fn is_boss_battle(battle_number: usize) -> bool {
     battle_number > 0 && battle_number % BOSS_INTERVAL == 0
 }
 
-fn generate_boss_encounter(battle_number: usize, defeated_bosses: &[&'static str]) -> Vec<Combatant> {
-    let roster = boss_roster();
-    let mut available: Vec<Combatant> = roster.iter().filter(|b| !defeated_bosses.contains(&b.name)).cloned().collect();
-
-    if available.is_empty() {
-        available = roster;
-    }
-
-    let mut boss = available.swap_remove(rand::random_range(0..available.len()));
-
-    let boss_rank = (battle_number / BOSS_INTERVAL).saturating_sub(1) as i32;
-    if boss_rank > 0 {
-        boss.max_hp += boss_rank * 90;
-        boss.hp = boss.max_hp;
-        for atk in &mut boss.attacks {
-            atk.base_damage += boss_rank * 5;
+fn generate_boss_encounter(battle_number: usize, defeated_bosses: &[&'static str], _endless_mode: bool) -> Vec<Combatant> {
+    let boss_number = battle_number / BOSS_INTERVAL;
+    let mut boss = if defeated_bosses.len() >= boss_roster().len() {
+        let mut final_b = final_boss();
+        let endless_steps = boss_number.saturating_sub(boss_count()) as i32;
+        if endless_steps > 0 {
+            final_b.max_hp += endless_steps * 90;
+            for attack in &mut final_b.attacks {
+                attack.base_damage += endless_steps * 4;
+            }
         }
-    }
+        final_b
+    } else {
+        let mut roster = boss_roster();
 
+        let mut available: Vec<Combatant> = roster.iter().filter(|b| !defeated_bosses.contains(&b.name)).cloned().collect();
+
+        if available.is_empty() {
+            available = roster;
+        }
+
+        let mut picked = available.swap_remove(rand::random_range(0..available.len()));
+
+        let boss_rank = (battle_number / BOSS_INTERVAL).saturating_sub(1) as i32;
+        if boss_rank > 0 {
+            picked.max_hp += boss_rank * 90;
+            picked.hp = picked.max_hp;
+            for atk in &mut picked.attacks {
+                atk.base_damage += boss_rank * 4;
+            }
+        }
+
+        picked
+    };
+
+    boss.hp = boss.max_hp;
     vec![boss]
 }
 
 pub fn boss_count() -> usize {
-    boss_roster().len()
+    boss_roster().len() + 1
+}
+
+pub fn is_final_boss(name: &str) -> bool {
+    name == FINAL_BOSS_NAME
+}
+
+pub fn is_final_boss_upcoming(
+    next_battle:usize,
+    defeated_bosses: &[&'static str],
+    endless_mode: bool,
+) -> bool {
+    !endless_mode && is_boss_battle(next_battle) && defeated_bosses.len() >= boss_roster().len()
+}
+
+fn final_boss() -> Combatant {
+    Combatant::boss(
+        FINAL_BOSS_NAME,
+        380,
+        30,
+        15,
+        Element::Physical,
+        vec![
+            Attack {
+                name: "Shatter Blow",
+                element: Element::Physical,
+                target: AttackTarget::Single,
+                base_damage: 18,
+                mp_cost: 0,
+                mp_gain: 0,
+            },
+            Attack {
+                name: "Oblivion Nova",
+                element: Element::Physical,
+                target: AttackTarget::Single,
+                base_damage: 46,
+                mp_cost: 30,
+                mp_gain: 0,
+            },
+        ],
+    )
 }

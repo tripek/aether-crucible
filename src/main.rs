@@ -12,6 +12,7 @@ mod victory_menu;
 mod defeat_menu;
 mod reward_menu;
 mod battle_hud;
+mod run_victory_menu;
 
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
@@ -34,6 +35,7 @@ pub enum BattlePhase {
     Paused,
     Reward,
     Victory,
+    RunVictory,
     Defeat,
     Transition
 }
