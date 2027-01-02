@@ -81,7 +81,9 @@ fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarg
         max_mana: 60,
         mana_regen: 5,
         element: Element::Physical,
-        attacks: starter_attacks()
+        attacks: starter_attacks(),
+        flat_damage_bonus: 0,
+        element_bonuses: [0.0; Element::COUNT],
     });
 
     let player_id = commands.spawn((
@@ -183,8 +185,8 @@ fn execute_turn(
     let target_died = {
         let Ok((_, mut enemy, enemy_tf, _)) = enemy_q.get_mut(target_entity) else {return;};
         let enemy_pos = enemy_tf.translation.truncate();
-        let mlt = attack.element.clone().multiplier(enemy.element.clone());
-        let dmg = (attack.base_damage as f32 * mlt).round() as i32;
+        let mlt = attack.element.multiplier(enemy.element);
+        let dmg = player.calculate_damage(&attack, enemy.element);
         enemy.take_damage(dmg);
 
         spawn_damage_popup(

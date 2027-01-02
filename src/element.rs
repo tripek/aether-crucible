@@ -10,6 +10,7 @@ pub enum Element {
 
 
 impl Element {
+    pub const COUNT: usize = 5;
     // Returns damage multiplier against a defender's element
     // Cycle: Fire -> Ice -> Lightning -> Water -> Fire
     pub fn multiplier(self, defender: Element) -> f32 {
@@ -38,6 +39,16 @@ impl Element {
             Element::Ice => "ICE",
             Element::Lightning => "LTNG",
             Element::Water => "WATR",
+        }
+    }
+
+    pub fn index(self) -> usize {
+        match self {
+            Element::Physical => 0,
+            Element::Fire => 1,
+            Element::Ice => 2,
+            Element::Lightning => 3,
+            Element::Water => 4,
         }
     }
 }

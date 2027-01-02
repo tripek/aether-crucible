@@ -419,11 +419,29 @@ fn update_inspector_ui (
 
     title_color.0 = Color::srgb(1.0, 0.9, 0.35);
 
+    let effective_dmg = player.effective_base_damage(attack);
+    let bonus_pct = (player.element_bonus(attack.element) * 100.0).round() as i32;
+    let mut parts = Vec::new();
+
+    if player.flat_damage_bonus != 0 {
+        parts.push(format!("({:+})", player.flat_damage_bonus));
+    }
+
+    if bonus_pct != 0 {
+        parts.push(format!("({:+}%)", bonus_pct));
+    }
+
+    let bonus_text = if parts.is_empty() {
+        String::new()
+    } else {
+        format!(" {}", parts.join(" "))
+    };
+
     if menu.selected == 0 {
         title.0 = format!("{} [{}]", attack.name.to_uppercase(), attack.element.tag());
         stats.0 = format!("{:.1}x {}", multiplier, matchup);
         stats_color.0 = Color::srgb(0.35, 0.85, 1.0);
-        desc.0 = "BASIC ATTACK".to_string();
+        desc.0 = format!("BASIC ATTACK  // DAMAGE: {}{}", effective_dmg, bonus_text);
     } else {
         title.0 = format!("{} [{}]  // COST: {} MP", attack.name.to_uppercase(), attack.element.tag(), attack.mp_cost);
         if player.mana < attack.mp_cost {
@@ -440,7 +458,7 @@ fn update_inspector_ui (
             };
         }
 
-        desc.0 = format!("BASE DAMAGE: {}  // MP: {}/{}", attack.base_damage, player.mana, attack.mp_cost);
+        desc.0 = format!("DAMAGE: {}{}  // MP: {}/{}", effective_dmg, bonus_text, player.mana, attack.mp_cost);
     }
 }
 

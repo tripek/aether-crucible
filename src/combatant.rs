@@ -16,7 +16,9 @@ pub struct Combatant {
     pub max_mana: i32,
     pub mana_regen: i32,
     pub element: Element,
-    pub attacks: Vec<Attack>
+    pub attacks: Vec<Attack>,
+    pub flat_damage_bonus: i32,
+    pub element_bonuses: [f32; Element::COUNT]
 }
 
 impl Combatant {
@@ -58,4 +60,31 @@ impl Combatant {
         self.heal(amount);
     }
 
+    pub fn add_element_bonus(&mut self, element: Element, pct: f32) {
+        self.element_bonuses[element.index()] += pct;
+    }
+
+    pub fn element_bonus(&self, element: Element) ->f32 {
+        self.element_bonuses[element.index()]
+    }
+
+    pub fn element_multiplier(&self, element: Element) -> f32 {
+        1.0 + self.element_bonus(element)
+    }
+
+    pub fn effective_base_damage(&self, attack: &Attack) -> i32 {
+        let base = (attack.base_damage + self.flat_damage_bonus) as f32;
+        (base * self.element_multiplier(attack.element)).round() as i32
+    }
+
+    pub fn calculate_damage(&self, attack: &Attack, target_element: Element) -> i32 {
+        let base = (attack.base_damage + self.flat_damage_bonus) as f32;
+        let matchup = attack.element.multiplier(target_element);
+        let bonus = self.element_multiplier(attack.element);
+        (base * bonus * matchup).round() as i32
+    }
+
+    pub fn add_flat_damage_bonus(&mut self, amount: i32) {
+        self.flat_damage_bonus += amount;
+    }
 }

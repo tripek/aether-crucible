@@ -52,6 +52,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                     mp_cost: 0,
                     mp_gain: 0,
                 }],
+                flat_damage_bonus: 0,
+                element_bonuses: [0.0; Element::COUNT],
             },
         },
         EnemyTemplate {
@@ -71,6 +73,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                     mp_cost: 0,
                     mp_gain: 0,
                 }],
+                flat_damage_bonus: 0,
+                element_bonuses: [0.0; Element::COUNT],
             },
         },
         EnemyTemplate {
@@ -90,6 +94,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                     mp_cost: 0,
                     mp_gain: 0,
                 }],
+                flat_damage_bonus: 0,
+                element_bonuses: [0.0; Element::COUNT],
             },
         },
         EnemyTemplate{
@@ -109,7 +115,9 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                         base_damage: 10,
                         mp_cost: 0,
                         mp_gain: 0,
-                    }]
+                    }],
+                flat_damage_bonus: 0,
+                element_bonuses: [0.0; Element::COUNT],
         }},
         EnemyTemplate{
             tier: 2,
@@ -128,7 +136,9 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                     base_damage: 10,
                     mp_cost: 0,
                     mp_gain: 0,
-                }]
+                }],
+            flat_damage_bonus: 0,
+            element_bonuses: [0.0; Element::COUNT],
             }
         },
         EnemyTemplate{
@@ -148,7 +158,9 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                     base_damage: 10,
                     mp_cost: 0,
                     mp_gain: 0,
-                }]
+                }],
+            flat_damage_bonus: 0,
+            element_bonuses: [0.0; Element::COUNT],
             }
         },
         EnemyTemplate{
@@ -168,7 +180,9 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                         base_damage: 10,
                         mp_cost: 0,
                         mp_gain: 0,
-                    }]
+                    }],
+                flat_damage_bonus: 0,
+                element_bonuses: [0.0; Element::COUNT],
             }
         },
         EnemyTemplate {
@@ -188,6 +202,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                     mp_cost: 0,
                     mp_gain: 0,
                 }],
+                flat_damage_bonus: 0,
+                element_bonuses: [0.0; Element::COUNT],
             },
         },
         EnemyTemplate {
@@ -207,6 +223,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                     mp_cost: 0,
                     mp_gain: 0,
                 }],
+                flat_damage_bonus: 0,
+                element_bonuses: [0.0; Element::COUNT],
             },
         },
     ]
