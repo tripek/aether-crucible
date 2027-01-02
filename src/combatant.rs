@@ -43,4 +43,19 @@ impl Combatant {
     pub fn regen_mana(&mut self) {
         self.gain_mana(self.mana_regen);
     }
+
+    pub fn heal(&mut self, amount: i32) {
+        self.hp = (self.hp + amount.max(0)).min(self.max_hp);
+    }
+
+    pub fn restore_mana_percentage(&mut self, pct: f32) {
+        let amount = (self.max_mana as  f32 * pct).round() as i32;
+        self.gain_mana(amount);
+    }
+
+    pub fn heal_percentage(&mut self, pct: f32) {
+        let amount  = (self.max_hp as f32 * pct).round() as i32;
+        self.heal(amount);
+    }
+
 }

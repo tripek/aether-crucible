@@ -29,6 +29,8 @@ struct TargetIndicator;
 const BASE_WIDTH: f32 = 1280.0;
 const BASE_HEIGHT: f32 = 720.0;
 const MAX_ENEMIES: usize = 3;
+const VICTORY_HP_RECOVERY_PCT: f32 = 0.25;
+const VICTORY_MP_RECOVERY_PCT: f32 = 0.25;
 
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
@@ -335,10 +337,10 @@ fn update_enemy_visuals(mut enemy_q: Query<(&Combatant, &mut Sprite), With<Enemy
 fn check_battle_victory(
     mut run_state: ResMut<RunState>,
     mut next_phase: ResMut<NextState<BattlePhase>>,
-    player_q: Query<&Combatant, (With<Player>, Without<Enemy>)>,
+    mut player_q: Query<&mut Combatant, (With<Player>, Without<Enemy>)>,
     enemy_q: Query<&Combatant, (With<Enemy>, Without<Player>)>,
 ) {
-    let Ok(player) = player_q.single() else {return;};
+    let Ok(mut player) = player_q.single_mut() else {return;};
     if !player.is_alive() {
         next_phase.set(BattlePhase::Defeat);
         return;
@@ -346,6 +348,8 @@ fn check_battle_victory(
     if enemy_q.is_empty() {return;}
 
     if !enemy_q.iter().any(|e| e.is_alive()) {
+        player.heal_percentage(VICTORY_HP_RECOVERY_PCT);
+        player.restore_mana_percentage(VICTORY_MP_RECOVERY_PCT);
         run_state.saved_player = Some(player.clone());
         next_phase.set(BattlePhase::Victory);
     }
