@@ -20,6 +20,8 @@ pub struct Combatant {
     pub flat_damage_bonus: i32,
     pub element_bonuses: [f32; Element::COUNT],
     pub is_boss: bool,
+    pub potions: u32,
+    pub max_potions: u32,
 }
 
 impl Combatant {
@@ -44,6 +46,8 @@ impl Combatant {
             flat_damage_bonus: 0,
             element_bonuses: [0.0; Element::COUNT],
             is_boss: false,
+            potions: 0,
+            max_potions: 0,
         }
     }
 
@@ -151,5 +155,27 @@ impl Combatant {
         self.gain_mana(basic.mp_gain);
         self.regen_mana();
         basic
+    }
+
+    pub fn with_potions(mut self, count: u32, max: u32) -> Self {
+        self.max_potions = max;
+        self.potions = count.min(max);
+        self
+    }
+
+    pub fn add_potions(&mut self, amount: u32) {
+        self.potions = (self.potions + amount).min(self.max_potions);
+    }
+
+    pub fn use_potion(&mut self, heal_pct: f32) -> Option<i32> {
+        if self.potions <= 0 || !self.is_alive() || self.hp >= self.max_hp {
+            return None;
+        }
+
+        self.potions -= 1;
+        let before = self.hp;
+        let amount = ((self.max_hp as f32 * heal_pct).round() as i32).max(1);
+        self.heal_percentage(heal_pct);
+        Some(self.hp - before)
     }
 }

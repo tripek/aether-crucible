@@ -43,6 +43,7 @@ enum Reward {
     ManaRegen(i32),
     AttackPower(i32),
     ElementBonus(Element, f32),
+    Potion(u32),
     FullHeal,
     LearnSpell(Attack),
 }
@@ -55,6 +56,7 @@ impl Reward {
             Reward::ManaRegen(_) => "ARCANE FLOW".to_string(),
             Reward::AttackPower(_) => "SHARPEN".to_string(),
             Reward::ElementBonus(el, _) => format!("{} MASTERY", el.tag()),
+            Reward::Potion(_) => "HEALTH POTION".to_string(),
             Reward::FullHeal => "SANCTUARY".to_string(),
             Reward::LearnSpell(atk) => atk.name.to_uppercase(),
         }
@@ -66,6 +68,7 @@ impl Reward {
             Reward::MaxMana(_) | Reward::ManaRegen(_) => ("MP", Color::srgb(0.35, 0.78, 1.0)),
             Reward::AttackPower(_) => ("ATK", Color::srgb(1.0, 0.55, 0.35)),
             Reward::ElementBonus(el, _) => (el.tag(), el.color()),
+            Reward::Potion(_) => ("POTION", Color::srgb(0.35, 0.95, 0.55)),
             Reward::LearnSpell(atk) => (atk.element.tag(), atk.element.color()),
         }
     }
@@ -77,6 +80,7 @@ impl Reward {
             Reward::ManaRegen(v) => format!("+{} MP Regen", v),
             Reward::AttackPower(v) => format!("+{} Damage to all attacks", v),
             Reward::ElementBonus(el, pct) => format!("+{:.0}% {} Damage", pct * 100.0, el.tag()),
+            Reward::Potion(n) => format!("+{} Health Potion{}", n, if *n > 1 { "s" } else { "" }),
             Reward::FullHeal => "Restore full HP & MP".to_string(),
             Reward::LearnSpell(atk) => format!("DMG {}  //  {} MP", atk.base_damage, atk.mp_cost),
         }
@@ -100,6 +104,9 @@ impl Reward {
             }
             Reward::ElementBonus(el, pct) => {
                 player.add_element_bonus(*el, *pct);
+            }
+            Reward::Potion(n) => {
+                player.add_potions(*n);
             }
             Reward::FullHeal => {
                 player.heal(player.max_hp);
@@ -411,6 +418,7 @@ fn reward_roster() -> Vec<RewardTemplate> {
         RewardTemplate { tier: 1, reward: Reward::MaxMana(10) },
         RewardTemplate { tier: 1, reward: Reward::ManaRegen(1) },
         RewardTemplate { tier: 1, reward: Reward::AttackPower(2) },
+        RewardTemplate { tier: 1, reward: Reward::Potion(1) },
         RewardTemplate { tier: 1, reward: Reward::ElementBonus(Element::Fire, 0.15) },
         RewardTemplate { tier: 1, reward: Reward::ElementBonus(Element::Ice, 0.15) },
         RewardTemplate { tier: 1, reward: Reward::ElementBonus(Element::Lightning, 0.15) },
@@ -442,6 +450,7 @@ fn reward_roster() -> Vec<RewardTemplate> {
         RewardTemplate { tier: 2, reward: Reward::MaxMana(20) },
         RewardTemplate { tier: 2, reward: Reward::ManaRegen(2) },
         RewardTemplate { tier: 2, reward: Reward::AttackPower(4) },
+        RewardTemplate { tier: 2, reward: Reward::Potion(2) },
         RewardTemplate { tier: 2, reward: Reward::FullHeal },
         RewardTemplate { tier: 2, reward: Reward::ElementBonus(Element::Fire, 0.25) },
         RewardTemplate { tier: 2, reward: Reward::ElementBonus(Element::Ice, 0.25) },
@@ -548,6 +557,7 @@ fn is_available(template: &RewardTemplate, player: Option<&Combatant>) -> bool {
         Reward::LearnSpell(spell) => {
             !player.is_some_and(|p| p.attacks.iter().any(|a| a.name == spell.name))
         }
+        Reward::Potion(_) => player.is_some_and(|p| p.potions < p.max_potions),
         _ => true
     }
 }

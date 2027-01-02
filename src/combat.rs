@@ -4,7 +4,7 @@ use crate::combatant::{Combatant, Enemy, Player};
 use crate::damage_popup::{spawn_damage_popup, update_damage_popups};
 use crate::element::Element;
 use crate::{BattlePhase, GameState};
-use crate::battle_hud::{spawn_battle_hud, update_battle_hud};
+use crate::battle_hud::{spawn_battle_hud, update_battle_hud, UsePotionCommand};
 use crate::defeat_menu::DefeatMenuPlugin;
 use crate::encounter::{boss_count, generate_encounter};
 use crate::reward_menu::RewardMenuPlugin;
@@ -33,6 +33,7 @@ const BASE_HEIGHT: f32 = 720.0;
 const MAX_ENEMIES: usize = 3;
 const VICTORY_HP_RECOVERY_PCT: f32 = 0.25;
 const VICTORY_MP_RECOVERY_PCT: f32 = 0.25;
+const POTION_HEAL_PCT: f32 = 0.40;
 
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
@@ -52,6 +53,7 @@ impl Plugin for CombatPlugin {
         app
             .init_resource::<SelectedTarget>()
             .init_resource::<RunState>()
+            .add_message::<UsePotionCommand>()
             .add_systems(OnEnter(GameState::Battle), (reset_run_state, setup_battle, setup_spell_menu).chain())
             .add_systems(OnEnter(BattlePhase::Transition), (cleanup_battle, setup_battle, setup_spell_menu, enter_active_phase).chain())
             .add_systems(Update, update_viewport_scale)
@@ -59,6 +61,7 @@ impl Plugin for CombatPlugin {
                 Update,
                 (
                     cycle_target,
+                    handle_use_potion,
                     handle_battle_turn,
                     check_battle_victory,
                     update_target_indicator,
@@ -84,7 +87,8 @@ fn setup_battle(mut commands: Commands, mut selected_target: ResMut<SelectedTarg
             60,
             5,
             Element::Physical,
-            starter_attacks())
+            starter_attacks()
+        ).with_potions(2,3)
     });
 
     spawn_battle_hud(&mut commands, run_state.battle_number, &player_combatant);
@@ -458,4 +462,22 @@ fn reset_run_state( mut run_state: ResMut<RunState>, mut next_phase: ResMut<Next
     run_state.pending_encounter = None;
     run_state.defeated_bosses.clear();
     next_phase.set(BattlePhase::Active);
+}
+
+fn handle_use_potion(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut potion_cmds: MessageReader<UsePotionCommand>,
+    mut player_q: Query<&mut Combatant, With<Player>>,
+) {
+    let clicked = potion_cmds.read().next().is_some();
+    let hotkey = keys.just_pressed(KeyCode::KeyH);
+    if !clicked && !hotkey {
+        return;
+    }
+
+    let Ok(mut player) = player_q.single_mut() else {
+        return;
+    };
+
+    player.use_potion(POTION_HEAL_PCT);
 }

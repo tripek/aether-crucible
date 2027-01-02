@@ -62,6 +62,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
                 is_boss: false,
+                potions: 0,
+                max_potions: 0,
             },
         },
         EnemyTemplate {
@@ -85,6 +87,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
                 is_boss: false,
+                potions: 0,
+                max_potions: 0,
             },
         },
         EnemyTemplate {
@@ -108,6 +112,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
                 is_boss: false,
+                potions: 0,
+                max_potions: 0,
             },
         },
         EnemyTemplate{
@@ -132,6 +138,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
                 is_boss: false,
+                potions: 0,
+                max_potions: 0,
         }},
         EnemyTemplate{
             tier: 2,
@@ -155,6 +163,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
             flat_damage_bonus: 0,
             element_bonuses: [0.0; Element::COUNT],
             is_boss: false,
+            potions: 0,
+            max_potions: 0,
             }
         },
         EnemyTemplate{
@@ -179,6 +189,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
             flat_damage_bonus: 0,
             element_bonuses: [0.0; Element::COUNT],
             is_boss: false,
+            potions: 0,
+            max_potions: 0,
             }
         },
         EnemyTemplate{
@@ -203,6 +215,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
                 is_boss: false,
+                potions: 0,
+                max_potions: 0,
             }
         },
         EnemyTemplate {
@@ -226,6 +240,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
                 is_boss: false,
+                potions: 0,
+                max_potions: 0,
             },
         },
         EnemyTemplate {
@@ -249,6 +265,8 @@ pub fn enemy_roster() -> Vec<EnemyTemplate> {
                 flat_damage_bonus: 0,
                 element_bonuses: [0.0; Element::COUNT],
                 is_boss: false,
+                potions: 0,
+                max_potions: 0,
             },
         },
     ]
